@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {createApp} from '../server/app.mjs';
+
+const root = path.resolve('.');
+await fs.mkdir(path.join(root,'test-results'),{recursive:true});
+const dir = await fs.mkdtemp(path.join(root,'test-results','board-history-'));
+const dataDir = path.join(dir,'workspace');
+process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(root,'.tools/browsers');
+const {chromium} = createRequire(import.meta.url)('../.tools/node_modules/playwright');
+const app = await createApp({port:0, dataDir, mock:true});
+let browser;
+try {
+  const base = await app.listen();
+  const {course,teacher} = await app.store.createCourse({name:'代数课'});
+  const {teacher:other} = await app.store.createCourse({name:'阅读课'});
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jYVAAAAAASUVORK5CYII=','base64');
+  const drawing=await app.store.uploadMaterial({courseId:course.id,name:'原题图.png',data:png.toString('base64')});
+  const a = {id:'p1',title:'旧题',blocks:[{id:'problem',type:'markdown',markdown:'已知 $x=2$，求平方。'}],width:1000,height:720};
+  const b = {id:'p2',title:'完整推导',width:1000,height:1720,
+    blocks:[{id:'answer',type:'html',html:'<p>因此 \\(x^2=4\\)。</p>'}],
+    ink:[{color:'#d65c56',width:4,points:[[35,140],[90,190]]}],
+    notes:[{x:25,y:1150,text:'我在这里检验。'}]};
+  const original = {board:{version:11,pages:[a,b],currentPageId:'p1'},pageId:'p2',viewport:{scrollY:440,scrollX:0},captureScale:.5,imageUrl:'/files/submissions/missing.png'};
+  b.blocks.push({id:'figure',type:'image',url:drawing.url,alt:'原题配图'});
+  await app.store.addMessage(teacher.id,{id:'answer',role:'user',text:'我写到第二页了。',submission:original});
+  for (const action of ['rename','trash']) {
+    const result=await fetch(base+'/api/materials/manage',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({courseId:course.id,materialId:drawing.id,action,name:'题图（重命名）.png'})});
+    assert.equal(result.status,200);
+  }
+  const imageUrl='/files/submissions/legacy.png';
+  const snapshots=path.join(dataDir,'submissions');
+  await fs.mkdir(snapshots,{recursive:true});
+  await fs.writeFile(path.join(snapshots,'legacy.png'),png);
+  await app.store.addMessage(teacher.id,{id:'image-only',role:'user',text:'只提交截图',submission:{imageUrl}});
+  await fs.writeFile(path.join(snapshots,'cached.json'),JSON.stringify({...original,id:'cached',imageUrl}));
+  await app.store.addMessage(teacher.id,{id:'sidecar',role:'user',text:'保存到独立文件的板书',submission:{id:'cached'}});
+  await app.store.addLearningRecord(course.id,{id:'review',title:'复习平方',messageId:'sidecar',submissionUrl:'/files/submissions/cached.png'});
+  const get = async route => (await fetch(base+route)).json();
+  const teacherPath='/api/teachers/'+teacher.id;
+  const meta=await get(teacherPath+'?summary=1&history=links');
+  const receipt=meta.messages.find(m=>m.id==='answer').submission;
+  assert.equal(receipt.board,undefined);assert.equal(receipt.pageTitle,'完整推导');
+  const historical=await get(teacherPath+'/messages/answer/board');
+  assert.deepEqual(historical.board,original.board);
+  assert.equal((await get(teacherPath+'/messages/sidecar/board')).pageId,'p2');
+  assert.equal((await fetch(base+'/api/teachers/'+other.id+'/messages/answer/board')).status,404);
+  assert.equal((await get(teacherPath+'/messages/image-only/board')).board,null);
+  const baseline=app.store.getBoard(teacher.id);
+  browser=await chromium.launch();const page=await browser.newPage({viewport:{width:1300,height:850}});
+  const errors=[];page.on('pageerror',err=>errors.push(err.message));
+  await page.goto(base+'/#chat/'+teacher.id);
+  const trigger=page.locator('[data-message-id="answer"] [data-snapshot]');
+  await trigger.click();
+  const dialog=page.getByRole('dialog',{name:'当时的板书'});
+  await dialog.locator('[data-page-id="p2"] .katex').waitFor();
+  assert.equal(await dialog.getByAltText('原题配图').evaluate(async img=>{await img.decode();return img.naturalWidth;}),1);
+  assert.equal(await dialog.locator('.ink-layer path').count(),1);
+  assert.equal(await dialog.locator('.student-note').textContent(),'我在这里检验。');
+  const viewport=dialog.locator('.history-viewport');
+  assert.ok(await viewport.evaluate(el=>el.scrollTop>100));
+  await dialog.getByRole('button',{name:'发送时的画面'}).click();
+  await dialog.getByText('发送时的图片暂时无法读取。').waitFor();
+  await dialog.getByRole('button',{name:'完整板书'}).click();
+  assert.equal(await dialog.getByRole('status').count(),0);
+  await viewport.evaluate(el=>el.scrollTop=el.scrollHeight);
+  assert.ok(await dialog.locator('.student-note').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight));
+  const scale=()=>dialog.locator('.board-surface').evaluate(el=>el.getBoundingClientRect().width);
+  const before=await scale();await dialog.getByRole('button',{name:'放大',exact:true}).click();
+  assert.ok((await scale())>before);
+  await dialog.getByRole('button',{name:'上一页'}).click();
+  await dialog.locator('[data-page-id="p1"] .katex').waitFor();
+  assert.equal(await viewport.evaluate(el=>el.scrollTop),0);
+  await dialog.getByLabel('选择历史板书页').selectOption('1');
+  await page.keyboard.press('Escape');
+  assert.equal(await dialog.count(),0);assert.ok(await trigger.evaluate(el=>el===document.activeElement));
+  for(const width of [390,320]) {
+    await page.setViewportSize({width,height:720});await trigger.click();
+    await dialog.locator('[data-page-id="p2"]').waitFor();
+    await dialog.getByLabel('板书缩放').selectOption('1');
+    assert.ok((await scale())>=999);
+    await dialog.getByLabel('板书缩放').selectOption('fit');
+    assert.ok(await viewport.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await dialog.getByRole('button',{name:'关闭历史板书'}).click();
+  }
+  await page.locator('[data-message-id="image-only"] [data-snapshot]').click();
+  await dialog.locator('.snapshot-preview').evaluate(img=>img.decode());
+  assert.equal(await dialog.locator('.board-surface').count(),0);
+  assert.ok((await dialog.innerText()).includes('发送时可见的画面'));
+  await page.keyboard.press('Escape');
+  await page.locator('[data-message-id="sidecar"] [data-snapshot]').click();
+  await dialog.locator('[data-page-id="p2"]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:1300,height:850});
+  await page.locator('#files-nav').click();
+  await page.locator('.lib-courses').locator('[data-lib-scope="'+course.id+'"]').click();
+  await page.getByRole('button',{name:'查看学习记录与原答'}).click();
+  const recordLink=page.locator('[data-record-id="review"] [data-record-snapshot]');
+  await recordLink.click();
+  await dialog.locator('[data-page-id="p2"] .katex').waitFor();
+  await page.keyboard.press('Escape');
+  assert.ok(await recordLink.isVisible());
+  assert.ok(await recordLink.evaluate(el=>el===document.activeElement));
+  assert.deepEqual(app.store.getBoard(teacher.id),baseline);
+  assert.deepEqual((await get(teacherPath+'/messages/answer/board')).board,original.board);
+  assert.deepEqual(errors,[]);
+  console.log('历史 HTML、公式、跨页笔迹、缩放、手机、旧图片和独立存档均已核对。',dir);
+} finally {await browser?.close();await app.close();}

@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/vendor/katex/katex.min.css"><link rel="stylesheet" href="/vendor/highlight/styles/github.min.css"><link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/workbench.css"><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/ui-upgrade.css"><link rel="stylesheet" href="/ui-controls.css"><script defer src="/vendor/markdown-it/markdown-it.min.js"></script><script defer src="/vendor/highlight/highlight.min.js"></script><script defer src="/vendor/katex/katex.min.js"></script><script defer src="/vendor/katex/contrib/auto-render.min.js"></script><title>Mentory 板书快照</title></head><body class="snapshot-page"><main id="snapshot-viewport" class="board-viewport" style="flex:none"><div id="snapshot-scale"><div id="snapshot-host"></div></div></main><script type="module">
+import { BoardRenderer } from '/board.js';
+import {locateBoardMark,measureBoardTargets} from '/board-anchors.js';
+let renderer;
+window.renderMindAlongSnapshot = async submission => {
+  renderer?.destroy();
+  const viewport=document.querySelector('#snapshot-viewport'),holder=document.querySelector('#snapshot-scale');
+  const scale=Math.max(.1,Math.min(2,Number(submission.captureScale)||1));
+  const v=submission.viewport||{};
+  viewport.style.width=`${Number(v.outerWidth)||Number(v.width)+2||1000}px`;
+  viewport.style.height=`${Number(v.outerHeight)||Number(v.height)+2||720}px`;
+  viewport.style.left=`${Number(submission.captureOffset?.x)||0}px`;
+  viewport.style.top=`${Number(submission.captureOffset?.y)||0}px`;
+  const board=structuredClone(submission.board);
+  if(submission.pageId)board.currentPageId=submission.pageId;
+  renderer=new BoardRenderer(document.querySelector('#snapshot-host'),{readOnly:true,snapshot:true});
+  renderer.render(board);
+  for(const image of renderer.surface.querySelectorAll('img[loading]'))
+    if(image.loading==='lazy')image.loading='eager';
+  await renderer.ready();
+  renderer.setScale(scale);
+  holder.style.width=`${renderer.surface.offsetWidth*scale}px`;
+  holder.style.height=`${renderer.surface.offsetHeight*scale}px`;
+  viewport.scrollLeft=Number(v.scrollX)||0;
+  viewport.scrollTop=Number(v.scrollY)||0;
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  window.__SNAPSHOT_READY__=true;
+  const page=renderer.page, anchors={};
+  // Native clients and old drafts may lack measurements. Reconstruct only
+  // the missing ones; keep all measurements made on the student's device.
+  if([...page.ink,...page.notes].some(mark=>!mark.anchor)){
+    const layout=measureBoardTargets(renderer.surface);
+    for(const kind of ['ink','notes'])anchors[kind]=page[kind].flatMap((mark,index)=>
+      mark.anchor?[]:[{index,anchor:locateBoardMark(mark,layout,'replay')}]);
+  }
+  const snapshotWidgetMismatches=submission.verifyOriginalWidgetReadings
+    ? await renderer.compareSubmittedReadings(board.pages.find(p=>p.id===page.id)) : [];
+  return {width:viewport.offsetWidth,height:viewport.offsetHeight,anchors,snapshotWidgetMismatches};
+};
+</script></body></html>

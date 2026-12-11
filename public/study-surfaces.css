@@ -1,0 +1,162 @@
+/* A continuous reading surface for the advisor, library and shared plan. */
+.content-view:has(.library),
+.advisor-panel:has(.overview-wrap) {
+  background: var(--paper);
+  overscroll-behavior: contain;
+  scroll-padding-block: 14px;
+}
+
+.overview-head h2,
+.planner .view-heading h2,
+.overview-wrap .section-top h3,
+.lib-heading h2 {
+  font-family: var(--font-ui);
+  letter-spacing: -.025em;
+}
+.overview-head { margin-bottom: var(--space-16); }
+.overview-wrap .section-top h3 { font-size: var(--text-md); line-height: 28px; font-weight: var(--font-semibold); }
+.overview-agenda .agenda-date { border-color: var(--border-subtle); color: var(--text-secondary); }
+.agenda-date b { color: var(--text); }
+.overview-wrap .agenda-row { border-color: var(--border-subtle); }
+.overview-wrap .agenda-row:focus-within { background: var(--surface-subtle); }
+.advisor-courses { gap: var(--space-8) var(--space-12); }
+.advisor-course {
+  padding: var(--space-8) var(--space-12);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+.advisor-course:hover { background: var(--cloud); border-color: var(--sky-line); }
+.advisor-course:active { background: var(--accent-soft); }
+.advisor-course > span:last-child {
+  display: grid; place-items: center; flex: none; width: 23px; height: 23px;
+  border-radius: var(--radius-panel); background: var(--surface-subtle); color: var(--text-secondary);
+  font: var(--font-semibold) var(--text-base)/26px var(--font-ui);
+}
+.advisor-course .teacher-avatar { width: 30px; height: 30px; border-radius: var(--radius-panel); }
+
+/* Keep filters, rows and headers aligned on the same page grid. */
+.plan-toolbar { border-bottom-color: var(--border-subtle); }
+.plan-switch { border-radius: var(--radius-control); background: var(--surface-hover); }
+.plan-switch button { border-radius: var(--radius-control); padding-inline: var(--space-12); }
+.plan-switch button[aria-pressed=true] { background: var(--surface); color: var(--accent-ink); }
+.plan-filters { padding-top: var(--space-16); }
+.plan-course-filter { border-color: var(--border); border-radius: var(--radius-control); }
+.plan-header-actions .plan-discuss {
+  color: var(--accent-ink);
+  border-color: var(--border);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+}
+.outline-line { border-bottom-color: var(--border-subtle); }
+.outline-parent .outline-title { font-weight: var(--font-semibold); }
+.outline-line:is(:hover,:focus-within) { background: var(--surface-subtle); }
+.task-check { border-color: color-mix(in srgb, var(--text-secondary) 71%, var(--paper)); border-radius: var(--radius-round); }
+.outline-menu, .cal-jump-form { border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-menu); }
+.outline-menu { padding: var(--space-4); }
+.outline-menu button { border-radius: var(--radius-control); }
+.outline-fold:focus-visible, .outline-options summary:focus-visible { outline: 2px solid var(--focus-ring); }
+.outline-due, .task-meta .due { color: var(--warning); }
+
+/* Course navigation is separate from the documents themselves. */
+.lib-courses { gap: var(--space-2); padding-bottom: var(--space-12); border-color: var(--border-subtle); }
+.lib-tab { color: var(--text-secondary); }
+.lib-tab[aria-pressed="true"] { background: var(--bg-canvas); color: var(--ink-primary); }
+.lib-tab small { font-family: var(--font-ui); font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.lib-tab .course-dot { vertical-align: middle; }
+.lib-heading h2 { font-size: var(--text-lg); line-height: 32px; }
+.lib-heading { margin-block: var(--space-24); }
+.lib-heading .secondary-button { border-color: var(--border); color: var(--text-secondary); background: var(--surface); }
+.library .lib-documents > div {
+  padding: var(--space-2); gap: var(--space-2);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-panel);
+}
+.library .lib-documents button {
+  border: 0; border-radius: var(--radius-control);
+  padding: var(--space-8) var(--space-12); background: var(--paper);
+}
+.library .lib-documents button:is(:hover,:focus-visible) { color: var(--accent-ink); background: var(--accent-soft); }
+.lib-documents .lib-icon { --ink: var(--accent-ink); --wash: var(--accent-soft); }
+.library .lib-materials {
+  background: transparent; padding: 0; border: 0; border-radius: 0;
+}
+.lib-materials header { margin-bottom: var(--space-12); }
+.lib-search { min-height: 36px; border-color: var(--border); background: var(--surface); border-radius: var(--radius-control); }
+.lib-search::placeholder { color: var(--text-muted); opacity: 1; }
+.lib-file { gap: var(--space-12); padding-block: var(--space-8); }
+.lib-study { color: var(--accent-ink); border-radius: var(--radius-control); }
+.lib-study:hover { background: var(--accent-soft); }
+.lib-reader-tools { flex-wrap: wrap; row-gap: var(--space-2); }
+.lib-footer { padding-top: var(--space-8); }
+
+/* Settings and notebook tabs share the toolbar selection treatment. */
+.modal-tabs:has([data-notebook-tab]), .modal-tabs.progress-tabs {
+  display: inline-flex;
+  max-width: 100%;
+  flex-wrap: wrap;
+  padding: var(--space-2);
+  margin: 0 0 var(--space-12);
+  background: var(--surface-hover);
+  border: none;
+  gap: var(--space-2);
+}
+.modal-tabs:has([data-notebook-tab]) {
+  border-radius: var(--radius-panel);
+}
+.modal-tabs.progress-tabs {
+  border-radius: var(--radius-control);
+}
+.modal-tabs:has([data-notebook-tab]) button, .modal-tabs.progress-tabs button {
+  font-size: var(--text-sm);
+  line-height: 20px; border-radius: var(--radius-control);
+}
+.modal-tabs button:hover { color: var(--accent-ink); }
+.modal-tabs button:focus-visible { outline-offset: -2px; }
+.modal-tabs:has([data-notebook-tab]) button.active, .modal-tabs.progress-tabs button.active {
+  color: var(--accent-ink); font-weight: var(--font-semibold); background: var(--surface);
+}
+.learning-records .learning-record {
+  margin: 0; padding: var(--space-12) 0 var(--space-16); border: 0; border-radius: 0; background: transparent;
+}
+.learning-records .learning-record + .learning-record { border-top: 1px solid var(--border); }
+.learning-record > header { flex-wrap: wrap; border: 0; gap: var(--space-2) var(--space-12); margin-bottom: var(--space-8); padding: 0; }
+.learning-record time { color: var(--text-secondary); font-size: var(--text-xs); line-height: 18px; }
+.learning-record h3 { font-size: var(--text-md); line-height: 28px; font-weight: var(--font-semibold); }
+.record-section h4 { font-size: var(--text-xs); line-height: 18px; font-weight: var(--font-semibold); }
+.record-empty { border: 0; text-align: start; padding: var(--space-8) 0; }
+.record-source { border: 0; background: var(--surface-subtle); color: var(--text-secondary); font-size: var(--text-xs); line-height: 18px; }
+.record-source[href] { color: var(--accent-ink); }
+
+@media (min-width: 650px) {
+  #settings-form .field {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-4) var(--space-16);
+  }
+  #settings-form .field small { grid-column: 2; }
+  #settings-form .connection-vision { margin-inline-start: calc(7em + var(--space-16)); }
+}
+@media (max-width: 600px) {
+  .library .lib-documents > div { grid-template-columns: minmax(0,1fr); gap: 0; }
+  .library .lib-documents button { gap: var(--space-8); padding: var(--space-8); }
+  .lib-documents button > span:last-child { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); align-items: baseline; }
+  .lib-heading { margin-block: var(--space-16); }
+  .plan-switch button { padding-inline: var(--space-8); }
+  .plan-filters { padding-top: var(--space-8); }
+}
+@media (pointer: coarse) {
+  .modal-tabs button, .lib-tab, .lib-location, .lib-more, .lib-study, .lib-search { min-height: 44px; }
+}
+
+@media (forced-colors: active) {
+  .activity-sheet [data-level] { forced-color-adjust: none; }
+  .activity-sheet [data-level="0"] { background: Canvas; outline: 1px solid GrayText; outline-offset: -1px; }
+  .activity-sheet [data-level="1"] { background: color-mix(in srgb, CanvasText 25%, Canvas); }
+  .activity-sheet [data-level="2"] { background: color-mix(in srgb, CanvasText 50%, Canvas); }
+  .activity-sheet [data-level="3"] { background: color-mix(in srgb, CanvasText 75%, Canvas); }
+  .activity-sheet [data-level="4"] { background: CanvasText; }
+  .activity-sheet .heat-cell:is(:focus-visible,[aria-pressed=true]) { outline: 2px solid Highlight; outline-offset: 0; }
+  .cal-cell[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .modal-tabs button[aria-pressed=true], .plan-switch button[aria-pressed=true], .lib-tab[aria-pressed=true] { outline: 1px solid ButtonText; outline-offset: -2px; }
+}

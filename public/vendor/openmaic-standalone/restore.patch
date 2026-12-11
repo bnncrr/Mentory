@@ -1,0 +1,1038 @@
+diff --git a/lib/standalone-player/App.tsx b/lib/standalone-player/App.tsx
+index d9c3c16..8442078 100644
+--- a/lib/standalone-player/App.tsx
++++ b/lib/standalone-player/App.tsx
+@@ -33,6 +33,7 @@ import { UnavailableScene } from './scenes/UnavailableScene';
+ import { SceneErrorBoundary } from './SceneErrorBoundary';
+ import { usePlayback, type Playback } from './playback/use-playback';
+ import { CaptionBar, DiscussionCard, StartOverlay } from './PlaybackOverlays';
++import { host } from './host';
+ 
+ function SceneIcon({ type, className }: { type: ManifestScene['type']; className?: string }) {
+   switch (type) {
+@@ -53,10 +54,12 @@ function SceneView({
+   scene,
+   data,
+   playback,
++  index,
+ }: {
+   scene: ManifestScene;
+   data: PlayerData;
+   playback: Playback;
++  index: number;
+ }) {
+   const { strings, classroomUrl } = data.config;
+   const content = scene.content;
+@@ -83,7 +86,8 @@ function SceneView({
+         <UnavailableScene message={strings.unsupportedScene} />
+       );
+     case 'quiz':
+-      return <QuizScene questions={content.questions ?? []} strings={strings} />;
++      return <QuizScene questions={content.questions ?? []} strings={strings} saved={host?.quizState(index)}
++        practiceControls={host?.quizPracticeControls} onState={host ? (state) => host.quiz(index, state) : undefined} />;
+     case 'pbl':
+       return (
+         <PblScene
+@@ -91,6 +95,7 @@ function SceneView({
+           sceneTitle={scene.title}
+           classroomUrl={classroomUrl}
+           strings={strings}
++          checkedTasks={host?.projectChecks(index)}
+         />
+       );
+     default:
+@@ -126,14 +131,14 @@ export function App({ data }: { data: PlayerData }) {
+   const { scenes, manifest } = data;
+   const { strings } = data.config;
+   const count = scenes.length;
+-  const [index, setIndex] = useState(() => sceneIndexFromHash(window.location.hash, count));
++  const [index, setIndex] = useState(() => host?.initialPage ?? sceneIndexFromHash(window.location.hash, count));
+   const [listOpen, setListOpen] = useState(false);
+   const { fullscreen, toggle: toggleFullscreen } = useFullscreen();
+ 
+   // The start overlay invites playback on whichever scene the file opens on
+   // (a `#scene-N` link included); any navigation before playing (buttons,
+   // keys, the scene list, a hash change) means the learner chose to browse.
+-  const [overlayDismissed, setOverlayDismissed] = useState(false);
++  const [overlayDismissed, setOverlayDismissed] = useState(Boolean(host));
+   const goTo = useCallback((next: number) => {
+     setIndex(next);
+     setOverlayDismissed(true);
+@@ -154,6 +159,12 @@ export function App({ data }: { data: PlayerData }) {
+   const [captionsOn, setCaptionsOn] = useState(true);
+   const mainRef = useRef<HTMLElement>(null);
+   const playing = mode === 'playing';
++  const sceneIndex = playback.state.sceneIndex;
++  useEffect(() => {
++    if (index === sceneIndex) host?.playback(index, mode, view.speechId);
++  }, [index, sceneIndex, mode, view.speechId]);
++  const caption = index !== sceneIndex ? '' : host
++    ? host.caption(index, view.speechId, view.caption ?? '') : view.caption ?? '';
+   const playLabel = playing
+     ? strings.pause
+     : mode === 'holding'
+@@ -259,7 +270,7 @@ export function App({ data }: { data: PlayerData }) {
+         >
+           <List className="h-4 w-4" />
+         </button>
+-        <button
++        {!host && <button
+           type="button"
+           onClick={toggleFullscreen}
+           className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+@@ -267,7 +278,7 @@ export function App({ data }: { data: PlayerData }) {
+           title={fullscreen ? strings.exitFullscreen : strings.fullscreen}
+         >
+           {fullscreen ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+-        </button>
++        </button>}
+       </header>
+ 
+       {playback.linkedMediaMissing && (
+@@ -294,7 +305,7 @@ export function App({ data }: { data: PlayerData }) {
+           >
+             {scene ? (
+               <SceneErrorBoundary key={index} message={strings.unsupportedScene}>
+-                <SceneView scene={scene} data={data} playback={playback} />
++                <SceneView scene={scene} data={data} playback={playback} index={index} />
+               </SceneErrorBoundary>
+             ) : (
+               <UnavailableScene message={strings.emptyClassroom} />
+@@ -315,7 +326,7 @@ export function App({ data }: { data: PlayerData }) {
+               />
+             )}
+           </main>
+-          {captionsOn && mode !== 'idle' && <CaptionBar text={view.caption ?? ''} />}
++          {captionsOn && mode !== 'idle' && <CaptionBar text={caption} />}
+         </div>
+ 
+         {listOpen && (
+diff --git a/lib/standalone-player/SceneErrorBoundary.tsx b/lib/standalone-player/SceneErrorBoundary.tsx
+index b6f9813..073f1e9 100644
+--- a/lib/standalone-player/SceneErrorBoundary.tsx
++++ b/lib/standalone-player/SceneErrorBoundary.tsx
+@@ -1,5 +1,6 @@
+ import { Component, type ReactNode } from 'react';
+ import { UnavailableScene } from './scenes/UnavailableScene';
++import { host } from './host';
+ 
+ /**
+  * Contains a scene that fails to render: the scene shows as unavailable and
+@@ -18,6 +19,7 @@ export class SceneErrorBoundary extends Component<
+ 
+   componentDidCatch(error: unknown) {
+     console.error('Scene failed to render', error);
++    host?.fail();
+   }
+ 
+   render() {
+diff --git a/lib/standalone-player/host.ts b/lib/standalone-player/host.ts
+new file mode 100644
+index 0000000..ef06f99
+--- /dev/null
++++ b/lib/standalone-player/host.ts
+@@ -0,0 +1,32 @@
++/** Optional host for Mentory's opaque iframe. Standalone files keep their defaults. */
++import type { PlaybackMode } from './playback/controller';
++import type { QuizPracticeControls, QuizState } from './scenes/QuizScene';
++
++export type PlaybackLocation = {
++  page: number;
++  actionIndex: number;
++  clipId: string;
++  audioRef: string;
++  seconds: number;
++  atEnd: boolean;
++};
++export const host = (window as Window & {
++  mentoryOpenMaicHost?: {
++    initialPage: number;
++    completed: boolean;
++    restore?: PlaybackLocation;
++    bindTimelineSeek?(seek: (stop: PlaybackLocation) => void): () => void;
++    narrationStatus?(failedAt?: number): void;
++    observeAudio(audio: HTMLAudioElement): void;
++    sceneShown(index: number, pause: () => void): void;
++    speech(id: string, ref: string, offset?: number): void;
++    playback(index: number, mode: PlaybackMode, id: string | null): void;
++    quizPracticeControls?: QuizPracticeControls;
++    quizState(index: number): QuizState | undefined;
++    quiz(index: number, state: QuizState): void;
++    projectChecks(index: number): Set<string>;
++    caption(index: number, id: string | null, text: string): string;
++    complete(): void;
++    fail(): void;
++  };
++}).mentoryOpenMaicHost;
+diff --git a/lib/standalone-player/mount.tsx b/lib/standalone-player/mount.tsx
+index 39f8937..7c7b29f 100644
+--- a/lib/standalone-player/mount.tsx
++++ b/lib/standalone-player/mount.tsx
+@@ -6,6 +6,7 @@ import {
+ } from '@/lib/export/standalone-html/contract';
+ import { App } from './App';
+ import { readPlayerData } from './read-data';
++import { host } from './host';
+ 
+ /**
+  * The static message the file ships for viewers that do not run scripts. It
+@@ -31,6 +32,7 @@ function hideFallback(doc: Document): void {
+ }
+ 
+ function showStartFailure(doc: Document): void {
++  host?.fail();
+   doc.querySelectorAll(`.${STANDALONE_FALLBACK_CLASS}`).forEach((el) => {
+     el.removeAttribute('hidden');
+     const text = el.getAttribute('data-failed-text');
+diff --git a/lib/standalone-player/playback/controller.ts b/lib/standalone-player/playback/controller.ts
+index 84993a7..6bead85 100644
+--- a/lib/standalone-player/playback/controller.ts
++++ b/lib/standalone-player/playback/controller.ts
+@@ -29,6 +29,7 @@ export const SCENE_ADVANCE_DELAY_MS = 1500;
+ export type PlaybackMode = 'idle' | 'playing' | 'paused' | 'holding';
+ 
+ export interface PlaybackState {
++  sceneIndex: number;
+   mode: PlaybackMode;
+   /** Whether playback was ever started; the start overlay shows until then. */
+   started: boolean;
+@@ -40,6 +41,7 @@ export interface PlaybackControllerOptions {
+   ports: Omit<SequencerPorts, 'onView'>;
+   /** Show another scene; the host calls {@link PlaybackController.sceneShown} once it rendered. */
+   navigate(index: number): void;
++  onComplete?(): void;
+ }
+ 
+ /** Scene types whose auto-play waits for the learner instead of advancing. */
+@@ -49,9 +51,10 @@ export class PlaybackController {
+   private readonly sequencer: SceneSequencer;
+   private readonly listeners = new Set<() => void>();
+   private state: PlaybackState = {
++    sceneIndex: -1,
+     mode: 'idle',
+     started: false,
+-    view: { caption: null, effects: {}, discussion: null },
++    view: { caption: null, speechId: null, effects: {}, discussion: null },
+   };
+   private index = -1;
+   /** The last scene played to its end (and nothing was navigated since). */
+@@ -77,15 +80,20 @@ export class PlaybackController {
+   getState = (): PlaybackState => this.state;
+ 
+   /** The host rendered scene `index` (after any navigation, including the first render). */
+-  sceneShown(index: number): void {
+-    if (index === this.index) return;
++  sceneShown(index: number, restore?: { actionIndex: number; autoplay: boolean }): void {
++    if (index === this.index) {
++      if (restore) this.restoreSpeech(restore.actionIndex, restore.autoplay);
++      return;
++    }
+     this.index = index;
+     this.finished = false;
+     this.stopScene();
+     const { mode } = this.state;
++    this.update({ sceneIndex: index });
+     const startOnShow = this.startOnShow;
+     this.startOnShow = false;
+-    if (startOnShow || mode === 'playing' || mode === 'holding') this.startScene();
++    if (restore) this.restoreSpeech(restore.actionIndex, restore.autoplay);
++    else if (startOnShow || mode === 'playing' || mode === 'holding') this.startScene();
+     else if (mode === 'paused') this.update({ mode: 'idle' });
+   }
+ 
+@@ -115,6 +123,17 @@ export class PlaybackController {
+     }
+   }
+ 
++  /** Prepare the selected speech with native playback held until Continue. */
++  restoreSpeech(actionIndex: number, autoplay = false): void {
++    this.finished = false;
++    this.startScene(actionIndex, !autoplay);
++  }
++
++  restoreComplete(): void {
++    this.finished = true;
++    this.update({ mode: 'idle', started: true });
++  }
++
+   pause(): void {
+     if (this.state.mode !== 'playing') return;
+     this.sequencer.pause();
+@@ -137,7 +156,7 @@ export class PlaybackController {
+     this.listeners.clear();
+   }
+ 
+-  private startScene(): void {
++  private startScene(actionIndex = 0, startPaused = false): void {
+     this.stopScene();
+     const scene = this.options.scenes[this.index];
+     if (!scene) {
+@@ -145,8 +164,8 @@ export class PlaybackController {
+       return;
+     }
+     const token = ++this.runToken;
+-    this.update({ mode: 'playing', started: true });
+-    void this.sequencer.play(scene.actions ?? []).then((result) => {
++    this.update({ mode: startPaused ? 'paused' : 'playing', started: true });
++    void this.sequencer.play(scene.actions ?? [], actionIndex, startPaused).then((result) => {
+       if (result === 'completed' && token === this.runToken) void this.sceneFinished(token);
+     });
+   }
+@@ -157,6 +176,7 @@ export class PlaybackController {
+     if (isLast) {
+       this.finished = true;
+       this.update({ mode: 'idle' });
++      this.options.onComplete?.();
+       return;
+     }
+     if (scene && HOLDING_SCENE_TYPES.has(scene.type)) {
+diff --git a/lib/standalone-player/playback/media-ports.ts b/lib/standalone-player/playback/media-ports.ts
+index 9717a76..54f35ff 100644
+--- a/lib/standalone-player/playback/media-ports.ts
++++ b/lib/standalone-player/playback/media-ports.ts
+@@ -54,13 +54,21 @@ export class NarrationPlayer {
+   /** The clip the element is loading or playing (not the priming sound). */
+   private current: string | undefined;
+ 
+-  constructor(private readonly media: MediaLibrary) {
++  constructor(
++    private readonly media: MediaLibrary,
++    observe?: (audio: HTMLAudioElement) => void,
++    private readonly primer?: string,
++    private readonly onNarrationStatus?: (failedAt?: number) => void,
++  ) {
+     this.audio = new Audio();
++    observe?.(this.audio);
+     this.audio.preload = 'auto';
+     // A source that fails to load reports an `error` event even after the
+     // clip's own wait has ended (WebKit and Firefox reject `play()` first),
+     // so the failure reaches the library whenever it fires.
+-    this.audio.addEventListener('error', () => this.media.reportError(this.current));
++    if (!this.onNarrationStatus) {
++      this.audio.addEventListener('error', () => this.media.reportError(this.current));
++    }
+   }
+ 
+   /** Call from inside the Play click handler (a user gesture). */
+@@ -69,67 +77,133 @@ export class NarrationPlayer {
+     this.primed = true;
+     try {
+       this.current = undefined;
+-      this.audio.src = silentWavDataUri();
++      this.audio.src = this.primer ?? silentWavDataUri();
+       void this.audio.play().catch(() => {});
+     } catch {
+       // Priming is best effort; refused clips fall back to the reading timer.
+     }
+   }
+ 
+-  play(ref: string, control: StepControl): Promise<boolean> {
++  play(ref: string, control: StepControl, restore?: { seconds: number; atEnd: boolean }): Promise<boolean> {
+     const src = this.media.resolve(ref);
+-    if (!src || control.signal.aborted) return Promise.resolve(false);
++    if ((!src && !this.onNarrationStatus) || control.signal.aborted) return Promise.resolve(false);
+     const audio = this.audio;
++    const expected = src && new URL(src, document.baseURI).href;
++    const ownsSource = () => Boolean(expected && audio.src === expected &&
++      (!audio.currentSrc || audio.currentSrc === expected));
+     return new Promise<boolean>((resolve) => {
+       let started = false;
+       let settled = false;
++      let prepared = !restore;
++      let blocked = false;
++      let confirmed = restore?.seconds ?? 0;
++      let target: number | undefined;
++      let playAttempt = 0;
+       const finish = (result: boolean) => {
+         if (settled) return;
+         settled = true;
+         audio.removeEventListener('ended', onEnded);
+         audio.removeEventListener('error', onError);
++        audio.removeEventListener('loadedmetadata', onMetadata);
++        audio.removeEventListener('seeked', onSeeked);
++        audio.removeEventListener('timeupdate', rememberTime);
+         unsubscribe();
+         control.signal.removeEventListener('abort', onAbort);
+         resolve(result);
+       };
+-      const onEnded = () => finish(true);
+-      // A clip that fails before it starts is paced by the reading timer; one
+-      // that fails midway simply ends.
+-      const onError = () => finish(started);
++      const onEnded = () => {
++        if (!blocked && prepared && audio.ended && audio.currentSrc === expected &&
++            !(restore?.atEnd && control.gate.paused)) finish(true);
++      };
++      const rememberTime = () => {
++        if (prepared && !blocked && audio.currentSrc === expected && !audio.seeking && audio.readyState >= 1) {
++          confirmed = audio.currentTime;
++        }
++      };
++      const failed = (fallback: boolean) => {
++        if (settled || blocked || control.signal.aborted) return;
++        if (!this.onNarrationStatus) {
++          finish(fallback);
++          return;
++        }
++        // Keep this native step pending so the reading timer cannot skip it.
++        blocked = true;
++        prepared = false;
++        playAttempt++;
++        this.onNarrationStatus(confirmed);
++      };
++      const onError = () => {
++        if (ownsSource() && audio.error) failed(started);
++      };
+       const onAbort = () => {
+         audio.pause();
++        this.onNarrationStatus?.();
+         finish(true);
+       };
+       const start = () => {
++        if (settled || blocked || !prepared || control.gate.paused) return;
++        if (restore?.atEnd) {
++          this.onNarrationStatus?.();
++          finish(true);
++          return;
++        }
++        const attempt = ++playAttempt;
+         audio.play().then(
+           () => {
++            if (settled || attempt !== playAttempt || control.signal.aborted) return;
+             started = true;
++            this.onNarrationStatus?.();
+           },
+           (error: unknown) => {
+             // A pause() racing the start rejects with AbortError; resume
+             // calls start() again. Anything else means it cannot play.
+-            if (control.gate.paused || control.signal.aborted) return;
++            if (settled || attempt !== playAttempt || control.gate.paused || control.signal.aborted) return;
+             if (error instanceof DOMException && error.name === 'AbortError') return;
+             // No playable source: WebKit and Firefox reject here before (or
+             // without) an `error` event for a file that is not there.
+-            if (error instanceof DOMException && error.name === 'NotSupportedError') {
++            if (!this.onNarrationStatus && error instanceof DOMException && error.name === 'NotSupportedError') {
+               this.media.reportError(ref);
+             }
+-            finish(false);
++            failed(false);
+           },
+         );
+       };
++      const onSeeked = () => {
++        if (target === undefined || blocked || prepared || audio.currentSrc !== expected ||
++            audio.seeking || Math.abs(audio.currentTime - target) > 0.07) return;
++        prepared = true;
++        confirmed = audio.currentTime;
++        start();
++      };
++      const onMetadata = () => {
++        if (blocked || prepared || audio.currentSrc !== expected) return;
++        target = Math.min(confirmed, audio.duration);
++        if (audio.currentTime !== target) audio.currentTime = target;
++        onSeeked();
++      };
++      const reload = () => {
++        if (!src) queueMicrotask(() => failed(false));
++        else if (audio.src === expected) audio.load();
++        else audio.src = src;
++      };
+       const unsubscribe = control.gate.subscribe((paused) => {
+         if (paused) audio.pause();
+-        else start();
++        else if (blocked) {
++          blocked = false;
++          target = undefined;
++          reload();
++        } else start();
+       });
+       audio.addEventListener('ended', onEnded);
+       audio.addEventListener('error', onError);
++      audio.addEventListener('loadedmetadata', onMetadata);
++      audio.addEventListener('seeked', onSeeked);
++      if (this.onNarrationStatus) audio.addEventListener('timeupdate', rememberTime);
+       control.signal.addEventListener('abort', onAbort, { once: true });
+       this.current = ref;
+-      audio.src = src;
+-      audio.currentTime = 0;
+-      if (!control.gate.paused) start();
++      if (restore) this.primed = true;
++      reload();
++      if (src) start();
+     });
+   }
+ 
+diff --git a/lib/standalone-player/playback/sequencer.ts b/lib/standalone-player/playback/sequencer.ts
+index f9d5bd6..7af1107 100644
+--- a/lib/standalone-player/playback/sequencer.ts
++++ b/lib/standalone-player/playback/sequencer.ts
+@@ -46,6 +46,7 @@ const WIDGET_MESSAGE_TYPES: Record<string, string> = {
+ export interface SequencerView {
+   /** Text of the speech playing now. */
+   caption: string | null;
++  speechId: string | null;
+   effects: SlideEffects;
+   /** Topic of the discussion card on screen. */
+   discussion: string | null;
+@@ -57,7 +58,7 @@ export interface SequencerPorts {
+    * its end (or the step was cancelled), `false` when it could not start, in
+    * which case the reading timer paces the speech instead.
+    */
+-  playAudio(ref: string, control: StepControl): Promise<boolean>;
++  playAudio(ref: string, control: StepControl, id: string): Promise<boolean>;
+   /** Play a slide video in place; resolves when it ends, fails, or hits its cap. */
+   playVideo(elementId: string, control: StepControl): Promise<void>;
+   /** Post a widget message to the interactive scene's iframe. */
+@@ -68,7 +69,7 @@ export interface SequencerPorts {
+ 
+ export type SequenceResult = 'completed' | 'cancelled';
+ 
+-const EMPTY_VIEW: SequencerView = { caption: null, effects: {}, discussion: null };
++const EMPTY_VIEW: SequencerView = { caption: null, speechId: null, effects: {}, discussion: null };
+ 
+ export class SceneSequencer {
+   readonly gate = new PauseGate();
+@@ -92,18 +93,33 @@ export class SceneSequencer {
+    * Resolves `'completed'` after the last action, `'cancelled'` when another
+    * run or {@link cancel} interrupted it.
+    */
+-  async play(actions: readonly ManifestAction[]): Promise<SequenceResult> {
++  async play(
++    actions: readonly ManifestAction[],
++    startIndex = 0,
++    startPaused = false,
++  ): Promise<SequenceResult> {
+     this.cancel();
+     const abort = new AbortController();
+     this.abort = abort;
+-    this.gate.set(false);
++    this.gate.set(startPaused);
+     const control: StepControl = { signal: abort.signal, gate: this.gate };
+ 
+     // A scene without actions still shows for one short beat, as in the
+     // classroom (an empty speech line on the reading timer).
+     const steps = actions.length > 0 ? actions : [{ id: '', type: 'speech', text: '' }];
+-    for (const action of steps as readonly StandaloneAction[]) {
+-      await this.gate.whenOpen(control.signal);
++    // Rebuild persistent widget state before the restored narration. Transient
++    // marks and discussions still belong to the moment where they were taught.
++    for (const action of steps.slice(0, startIndex) as readonly StandaloneAction[]) {
++      if (action.type === 'widget_setState' || action.type === 'widget_reveal') {
++        const { id: _id, type, ...payload } = action;
++        this.ports.sendWidgetMessage(WIDGET_MESSAGE_TYPES[type], payload);
++      }
++    }
++    for (const action of steps.slice(startIndex) as readonly StandaloneAction[]) {
++      // Only the first restored speech may prepare audio and a caption while gated.
++      const preparePaused = startPaused;
++      startPaused = false;
++      if (!preparePaused) await this.gate.whenOpen(control.signal);
+       if (control.signal.aborted) return 'cancelled';
+       await this.step(action, control);
+       if (control.signal.aborted) return 'cancelled';
+@@ -141,16 +157,16 @@ export class SceneSequencer {
+     switch (action.type) {
+       case 'speech': {
+         const text = typeof action.text === 'string' ? action.text : '';
+-        this.setView({ ...this.view, caption: text.trim() ? text : null });
++        this.setView({ ...this.view, caption: text.trim() ? text : null, speechId: action.id });
+         const played = action.audioRef
+-          ? await this.ports.playAudio(action.audioRef, control).catch(() => false)
++          ? await this.ports.playAudio(action.audioRef, control, action.id).catch(() => false)
+           : false;
+         if (!played && !control.signal.aborted) {
+           await pausableDelay(estimateSpeechDurationMs(text), control);
+         }
+         // The line is over: its caption must not linger over what follows
+         // (a video, or a quiz the scene now holds on).
+-        if (!control.signal.aborted) this.setView({ ...this.view, caption: null });
++        if (!control.signal.aborted) this.setView({ ...this.view, caption: null, speechId: null });
+         return;
+       }
+       case 'spotlight':
+@@ -217,6 +233,7 @@ export class SceneSequencer {
+   private setView(view: SequencerView): void {
+     if (
+       view.caption === this.view.caption &&
++      view.speechId === this.view.speechId &&
+       view.effects === this.view.effects &&
+       view.discussion === this.view.discussion
+     ) {
+diff --git a/lib/standalone-player/playback/use-playback.ts b/lib/standalone-player/playback/use-playback.ts
+index 831b1ee..ccfdf83 100644
+--- a/lib/standalone-player/playback/use-playback.ts
++++ b/lib/standalone-player/playback/use-playback.ts
+@@ -3,6 +3,7 @@ import type { ManifestScene } from '@/lib/export/classroom-zip-types';
+ import { PlaybackController, type PlaybackState } from './controller';
+ import { createMediaLibrary, firstLinkedImage, type MediaLibrary } from './media-library';
+ import { NarrationPlayer, VideoRegistry, WidgetChannel } from './media-ports';
++import { host, type PlaybackLocation } from '../host';
+ 
+ export interface Playback {
+   state: PlaybackState;
+@@ -32,18 +33,30 @@ export function usePlayback(
+     navigateRef.current = navigate;
+   }, [navigate]);
+ 
+-  const { controller, media, narration, videos, widgets } = useMemo(() => {
++  const { controller, media, narration, videos, widgets, showScene, seekTimeline } = useMemo(() => {
+     const media = createMediaLibrary(document, { linkedImage: firstLinkedImage(scenes) });
+-    const narration = new NarrationPlayer(media);
++    const narration = new NarrationPlayer(media, host?.observeAudio,
++      host ? '/vendor/openmaic-standalone/primer.wav' : undefined,
++      host?.narrationStatus ? (failedAt) => {
++        if (failedAt !== undefined) controller.pause();
++        host.narrationStatus?.(failedAt);
++      } : undefined);
++    let pending = host?.restore ? { stop: host.restore, autoplay: false } : undefined;
++    let restoring: PlaybackLocation | undefined;
++    let restoreComplete = host?.completed;
+     const videos = new VideoRegistry();
+     const widgets = new WidgetChannel();
+     const controller = new PlaybackController({
+       scenes,
+       navigate: (next) => navigateRef.current(next),
++      onComplete: host?.complete,
+       ports: {
+-        playAudio: (ref, control) => {
++        playAudio: (ref, control, id) => {
+           widgets.pauseMedia();
+-          return narration.play(ref, control);
++          const stop = restoring?.clipId === id && restoring.audioRef === ref ? restoring : undefined;
++          restoring = undefined;
++          host?.speech(id, ref, stop?.seconds);
++          return narration.play(ref, control, stop);
+         },
+         playVideo: (elementId, control) => videos.play(elementId, control),
+         sendWidgetMessage: (type, payload) => widgets.send(type, payload),
+@@ -54,7 +67,25 @@ export function usePlayback(
+       onUserPause: () => controller.pause(),
+       onUserPlay: () => controller.play(),
+     });
+-    return { controller, media, narration, videos, widgets };
++    const showScene = (sceneIndex: number) => {
++      const restore = pending?.stop.page === sceneIndex ? pending : undefined;
++      pending = undefined;
++      restoring = restore?.stop;
++      controller.sceneShown(sceneIndex, restore && { actionIndex: restore.stop.actionIndex, autoplay: restore.autoplay });
++      if (restoreComplete) {
++        restoreComplete = false;
++        controller.restoreComplete();
++      }
++    };
++    const seekTimeline = (stop: PlaybackLocation) => {
++      const state = controller.getState();
++      pending = { stop, autoplay: pending?.autoplay ?? state.mode === 'playing' };
++      restoreComplete = false;
++      if (state.sceneIndex === stop.page) showScene(stop.page);
++      else controller.pause();
++      navigateRef.current(stop.page);
++    };
++    return { controller, media, narration, videos, widgets, showScene, seekTimeline };
+   }, [scenes]);
+ 
+   useEffect(
+@@ -67,11 +98,14 @@ export function usePlayback(
+     [controller, media, narration, widgets],
+   );
+ 
++  useEffect(() => host?.bindTimelineSeek?.(seekTimeline), [seekTimeline]);
++
+   // Effects run after the commit, so the new scene's video elements and
+   // iframe are registered before its actions start.
+   useEffect(() => {
+-    controller.sceneShown(index);
+-  }, [controller, index]);
++    host?.sceneShown(index, () => controller.pause());
++    showScene(index);
++  }, [controller, index, showScene]);
+ 
+   const state = useSyncExternalStore(controller.subscribe, controller.getState);
+   const linkedMediaMissing = useSyncExternalStore(media.subscribe, media.linkedMediaMissing);
+diff --git a/lib/standalone-player/scenes/InteractiveScene.tsx b/lib/standalone-player/scenes/InteractiveScene.tsx
+index 8e3f1d0..346ee49 100644
+--- a/lib/standalone-player/scenes/InteractiveScene.tsx
++++ b/lib/standalone-player/scenes/InteractiveScene.tsx
+@@ -11,6 +11,7 @@ import {
+ } from '@/lib/export/standalone-html/contract';
+ import { useElementSize } from '../use-element-size';
+ import type { WidgetChannel } from '../playback/media-ports';
++import { host } from '../host';
+ 
+ /**
+  * An interactive scene: the exported page in a sandboxed `srcdoc` iframe,
+@@ -73,7 +74,9 @@ export function InteractiveScene({
+             ref={attachFrame}
+             onLoad={(event) => widgets.markLoaded(event.currentTarget)}
+             srcDoc={html}
+-            sandbox={STANDALONE_INTERACTIVE_SANDBOX}
++            sandbox={host ? 'allow-scripts' : STANDALONE_INTERACTIVE_SANDBOX}
++            allow={host ? "camera 'none'; microphone 'none'; geolocation 'none'" : undefined}
++            referrerPolicy={host ? 'no-referrer' : undefined}
+             title={title || strings.interactiveTitle}
+             style={{
+               position: 'absolute',
+diff --git a/lib/standalone-player/scenes/PblScene.tsx b/lib/standalone-player/scenes/PblScene.tsx
+index 5bca75f..f87ef77 100644
+--- a/lib/standalone-player/scenes/PblScene.tsx
++++ b/lib/standalone-player/scenes/PblScene.tsx
+@@ -6,7 +6,10 @@ import type { StandalonePlayerStrings } from '@/lib/export/standalone-html/contr
+ interface BriefingMilestone {
+   title: string;
+   description?: string;
+-  tasks: Array<{ title: string; description?: string }>;
++  briefing?: string;
++  completionCriteria?: string;
++  documents: Array<{ id: string; title: string; content: string }>;
++  tasks: Array<{ id: string; title: string; description?: string; hints: string[]; completionCriteria?: string }>;
+ }
+ 
+ interface Briefing {
+@@ -17,6 +20,7 @@ interface Briefing {
+   goal?: string;
+   learnerRole?: string;
+   characters: Array<{ name: string; persona?: string }>;
++  roles: Array<{ id: string; name: string; description?: string }>;
+   milestones: BriefingMilestone[];
+ }
+ 
+@@ -41,16 +45,23 @@ export function pblBriefing(content: { projectV2?: PBLProject }, fallbackTitle:
+       name: character.name,
+       persona: character.persona,
+     })),
++    roles: present(project?.roles).map(({ id, name, description }) => ({ id, name, description })),
+     milestones: present(project?.milestones)
+       .sort(byOrder)
+       .map((milestone) => ({
+         title: milestone.title,
+         description: milestone.description,
++        briefing: milestone.briefing,
++        completionCriteria: milestone.completionCriteria,
++        documents: present(milestone.documents),
+         tasks: present(milestone.microtasks)
+           .sort(byOrder)
+           .map((task) => ({
++            id: task.id,
+             title: task.title,
+             description: task.learnerBrief ?? task.description,
++            hints: task.hints ?? [],
++            completionCriteria: task.completionCriteria,
+           })),
+       })),
+   };
+@@ -75,14 +86,19 @@ export function PblScene({
+   sceneTitle,
+   classroomUrl,
+   strings,
++  checkedTasks,
+ }: {
+-  content: { projectV2?: PBLProject };
++  content: { projectV2?: PBLProject; mentoryProject?: {
++    resources: Array<{name: string; url?: string}>; deliverable: string;
++  } };
+   sceneTitle: string;
+   classroomUrl?: string;
+   strings: StandalonePlayerStrings;
++  checkedTasks?: Set<string>;
+ }) {
+   const briefing = pblBriefing(content, sceneTitle);
+   const link = safeClassroomUrl(classroomUrl);
++  const local = content.mentoryProject;
+   return (
+     <div className="absolute inset-0 overflow-y-auto">
+       <article className="mx-auto max-w-3xl space-y-5 px-4 py-6" data-testid="pbl">
+@@ -93,7 +109,7 @@ export function PblScene({
+               {briefing.description}
+             </p>
+           )}
+-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-violet-50 px-4 py-3 text-sm text-violet-900">
++          {!local && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-violet-50 px-4 py-3 text-sm text-violet-900">
+             <span className="min-w-0 flex-1">{strings.pblOnlineOnly}</span>
+             {link && (
+               <a
+@@ -107,7 +123,7 @@ export function PblScene({
+                 <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+               </a>
+             )}
+-          </div>
++          </div>}
+         </header>
+ 
+         {(briefing.learningObjective ||
+@@ -139,6 +155,15 @@ export function PblScene({
+           </section>
+         )}
+ 
++        {local && briefing.roles.length > 0 && (
++          <section className="rounded-xl border border-slate-200 bg-white p-5">
++            <Field label="分工">
++              <dl>{briefing.roles.map((role) => (
++                <div key={role.id}><dt className="font-medium">{role.name}</dt><dd>{role.description}</dd></div>
++              ))}</dl>
++            </Field>
++          </section>
++        )}
+         {briefing.milestones.length > 0 && (
+           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+@@ -157,22 +182,56 @@ export function PblScene({
+                         {milestone.description}
+                       </p>
+                     )}
++                    {local && milestone.briefing && <p className="whitespace-pre-wrap">{milestone.briefing}</p>}
++                    {local && milestone.completionCriteria &&
++                      <p className="whitespace-pre-wrap">{milestone.completionCriteria}</p>}
+                     {milestone.tasks.length > 0 && (
+                       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700">
+                         {milestone.tasks.map((task, taskIndex) => (
+-                          <li key={taskIndex}>
+-                            <span className="font-medium">{task.title}</span>
++                          <li key={task.id || taskIndex}>
++                            {local ? (
++                              <label className="inline-flex items-center gap-2">
++                                <input type="checkbox"
++                                  defaultChecked={checkedTasks?.has(task.id)}
++                                  onChange={(event) => {
++                                    if (event.currentTarget.checked) checkedTasks?.add(task.id);
++                                    else checkedTasks?.delete(task.id);
++                                  }} />
++                                {task.title}
++                              </label>
++                            ) : <span className="font-medium">{task.title}</span>}
+                             {task.description ? `: ${task.description}` : ''}
++                            {local && task.completionCriteria && <p>{task.completionCriteria}</p>}
++                            {local && task.hints.length > 0 &&
++                              <ul className="pl-3">{task.hints.map((hint, index) => <li key={index}>{hint}</li>)}</ul>}
+                           </li>
+                         ))}
+                       </ul>
+                     )}
++                    {local && milestone.documents.map((doc) => (
++                      <details key={doc.id}>
++                        <summary>{doc.title}</summary>
++                        <pre className="whitespace-pre-wrap break-words">{doc.content}</pre>
++                      </details>
++                    ))}
+                   </div>
+                 </li>
+               ))}
+             </ol>
+           </section>
+         )}
++        {local && (local.resources.length > 0 || local.deliverable) && (
++          <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
++            {local.resources.length > 0 && (
++              <Field label="资源">
++                <ul>{local.resources.map((resource, index) => (
++                  <li key={index}>{resource.name}{resource.url && <> <code>{resource.url}</code></>}</li>
++                ))}</ul>
++              </Field>
++            )}
++            {local.deliverable && <Field label="最终交付物">{local.deliverable}</Field>}
++          </section>
++        )}
+       </article>
+     </div>
+   );
+diff --git a/lib/standalone-player/scenes/QuizScene.tsx b/lib/standalone-player/scenes/QuizScene.tsx
+index 0cde181..bf36e4e 100644
+--- a/lib/standalone-player/scenes/QuizScene.tsx
++++ b/lib/standalone-player/scenes/QuizScene.tsx
+@@ -1,4 +1,4 @@
+-import { memo, useMemo, useState } from 'react';
++import { Fragment, memo, useEffect, useMemo, useState } from 'react';
+ import { CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
+ import type { QuizQuestion } from '@openmaic/dsl';
+ import {
+@@ -12,6 +12,20 @@ import { renderQuizMathText } from '@/lib/quiz/math-text';
+ import type { StandalonePlayerStrings } from '@/lib/export/standalone-html/contract';
+ 
+ type Answers = Record<string, string | string[]>;
++type ChoiceCheck = 'empty' | 'correct' | 'incorrect';
++export type QuizState = {
++  answers: Answers;
++  submitted: boolean;
++  revealed: string[];
++  checks: ReadonlyMap<string, ChoiceCheck>;
++};
++export type QuizPracticeControls = {
++  choice: string;
++  shortAnswer: string;
++  check: string;
++  submit: string;
++  feedback: Record<ChoiceCheck, string>;
++};
+ 
+ const MathText = memo(function MathText({ text }: { text: string }) {
+   const segments = useMemo(() => renderQuizMathText(text), [text]);
+@@ -101,12 +115,29 @@ function ChoiceQuestion({
+ export function QuizScene({
+   questions,
+   strings,
++  saved,
++  practiceControls,
++  onState,
+ }: {
+   questions: QuizQuestion[];
+   strings: StandalonePlayerStrings;
++  saved?: QuizState;
++  practiceControls?: QuizPracticeControls;
++  onState?(state: QuizState): void;
+ }) {
+-  const [answers, setAnswers] = useState<Answers>({});
+-  const [submitted, setSubmitted] = useState(false);
++  const [answers, setAnswers] = useState<Answers>(saved?.answers ?? {});
++  const [submitted, setSubmitted] = useState(saved?.submitted ?? false);
++  const [revealed, setRevealed] = useState<string[]>(saved?.revealed ?? []);
++  const [checks, setChecks] = useState<ReadonlyMap<string, ChoiceCheck>>(() => saved?.checks ?? new Map());
++  useEffect(() => { onState?.({ answers, submitted, revealed, checks }); }, [answers, onState, submitted, revealed, checks]);
++
++  function checkChoice(question: QuizQuestion) {
++    let outcome: ChoiceCheck = 'empty';
++    if (Object.hasOwn(answers, question.id) && toArray(answers[question.id]).length > 0) {
++      outcome = gradeChoiceQuestions([question], answers)[0]?.correct ? 'correct' : 'incorrect';
++    }
++    setChecks(previous => new Map(previous).set(question.id, outcome));
++  }
+ 
+   const results = useMemo(
+     () => (submitted ? gradeChoiceQuestions(questions, answers) : []),
+@@ -130,6 +161,11 @@ export function QuizScene({
+           const answerKey = toArray(question.answer).join('; ');
+           const reference = shortAnswer ? answerKey || question.analysis : undefined;
+           const explanation = reference === question.analysis ? undefined : question.analysis;
++          const isRevealed = revealed.includes(question.id);
++          const check = checks.get(question.id);
++          const correctOptions = isRevealed && !shortAnswer
++            ? (question.options ?? []).filter(option => answerIncludesOption(question, option.value))
++            : [];
+           return (
+             <section
+               key={question.id || index}
+@@ -176,7 +212,15 @@ export function QuizScene({
+                   question={question}
+                   value={toArray(answers[question.id])}
+                   submitted={submitted}
+-                  onChange={(next) => setAnswers((prev) => ({ ...prev, [question.id]: next }))}
++                  onChange={(next) => {
++                    setAnswers(prev => ({ ...prev, [question.id]: next }));
++                    setChecks(prev => {
++                      if (!prev.has(question.id)) return prev;
++                      const nextChecks = new Map(prev);
++                      nextChecks.delete(question.id);
++                      return nextChecks;
++                    });
++                  }}
+                   strings={strings}
+                 />
+               )}
+@@ -184,5 +228,44 @@ export function QuizScene({
+-              {submitted && (
+-                <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-3 text-sm leading-relaxed">
++              {practiceControls && !submitted && (
++                <div className="mt-3">
++                  <div className="flex flex-wrap gap-2">
++                    {!shortAnswer && (
++                      <button
++                        type="button"
++                        data-testid="quiz-check"
++                        onClick={() => checkChoice(question)}
++                        className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
++                      >
++                        {practiceControls.check}
++                      </button>
++                    )}
++                    <button
++                      type="button"
++                      aria-expanded={isRevealed}
++                      data-testid="quiz-reveal"
++                      onClick={() => setRevealed(prev => prev.includes(question.id)
++                        ? prev.filter(id => id !== question.id)
++                        : [...prev, question.id])}
++                      className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
++                    >
++                      {shortAnswer ? practiceControls.shortAnswer : practiceControls.choice}
++                    </button>
++                  </div>
++                  {!shortAnswer && (
++                    <p role="status" data-testid="quiz-check-feedback" className="text-sm leading-relaxed">
++                      {check && (
++                        <>
++                          {practiceControls.feedback[check]}
++                          {check === 'correct' && !isRevealed && explanation && (
++                            <MathText text={explanation} />
++                          )}
++                        </>
++                      )}
++                    </p>
++                  )}
++                </div>
++              )}
++              {(submitted || isRevealed) && (
++                <div className="mt-4 space-y-2 rounded-lg bg-slate-50 p-3 text-sm leading-relaxed" data-testid="quiz-feedback">
+                   {shortAnswer && (
+                     <p data-testid="quiz-reference">
+                       <span className="font-semibold">{strings.quizReferenceAnswer}: </span>
+@@ -193,7 +276,18 @@ export function QuizScene({
+                       )}
+                     </p>
+                   )}
+-                  {!shortAnswer && result && !result.correct && answerKey && (
++                  {correctOptions.length > 0 && (
++                    <p data-testid="quiz-correct-labels">
++                      <span className="font-semibold">{strings.quizCorrectAnswer}: </span>
++                      {correctOptions.map((option, index) => (
++                        <Fragment key={option.value}>
++                          {index > 0 && '、'}
++                          <span data-testid="quiz-correct-option"><MathText text={option.label} /></span>
++                        </Fragment>
++                      ))}
++                    </p>
++                  )}
++                  {!shortAnswer && !isRevealed && result && !result.correct && answerKey && (
+                     <p>
+                       <span className="font-semibold">{strings.quizCorrectAnswer}: </span>
+                       {toArray(question.answer)
+@@ -224,9 +318,12 @@ export function QuizScene({
+           {submitted ? (
+             <button
+               type="button"
++              data-testid="quiz-retry"
+               onClick={() => {
+                 setAnswers({});
+                 setSubmitted(false);
++                setRevealed([]);
++                setChecks(new Map());
+               }}
+               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+             >
+@@ -240,7 +337,7 @@ export function QuizScene({
+               className="rounded-md bg-violet-600 px-5 py-2 text-sm font-medium text-white hover:bg-violet-700"
+               data-testid="quiz-submit"
+             >
+-              {strings.quizSubmit}
++              {practiceControls?.submit ?? strings.quizSubmit}
+             </button>
+           )}
+         </div>
+diff --git a/lib/standalone-player/scenes/SlideScene.tsx b/lib/standalone-player/scenes/SlideScene.tsx
+index c5f19ba..8300763 100644
+--- a/lib/standalone-player/scenes/SlideScene.tsx
++++ b/lib/standalone-player/scenes/SlideScene.tsx
+@@ -1,4 +1,5 @@
+ import { SlideCanvas, type SlideEffects } from '@openmaic/renderer';
++import { host } from '../host';
+ import type { PPTVideoElement, Slide } from '@openmaic/dsl';
+ import type { StandalonePlayerStrings } from '@/lib/export/standalone-html/contract';
+ import type { MediaLibrary } from '../playback/media-library';
+@@ -75,6 +76,10 @@ export function SlideScene({
+         slide={slide}
+         effects={effects}
+         videoInteractive
++        renderImage={host ? (element, _src, content) => {
++          const alt = (element as typeof element & { alt?: string }).alt;
++          return alt ? <div className="absolute inset-0" role="img" aria-label={alt}>{content}</div> : content;
++        } : undefined}
+         renderVideo={(element) => {
+           const src = media.resolve(element.mediaRef);
+           return src ? (

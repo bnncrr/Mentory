@@ -1,0 +1,54 @@
+<style>
+.micro { --accent:#555ba1;--wash:#f0f0f9; }
+.iso { border:1px solid #d9dce9;background:#f8f9fc;border-radius:9px; }
+.iso text { fill:#48526a;font:13px system-ui,sans-serif; }
+.cost-lines { display:grid;gap:6px; }
+.cost-lines > div { display:flex;justify-content:space-between;gap:8px;align-items:baseline; }
+.cost-lines b { font:600 21px Georgia,"Noto Serif CJK SC",serif; color:var(--ink); }
+.cost-lines .gap { color:#3f7565; }
+</style>
+<main>
+<p class="caption">目标产量固定为 4。沿靛蓝曲线移动自己的投入组合，再改变工价，比较两条等成本线。</p>
+<div class="split">
+ <figure><svg class="iso" id="iso" viewBox="0 0 424 332" role="img" aria-label="劳动与资本的等产量线、学生所选组合与成本最低的组合"></svg>
+ <figcaption class="legend"><span><i style="--swatch:#575bac"></i>同产量</span><span><i style="--swatch:#29816e"></i>最低成本</span><span><i style="--swatch:#b87140"></i>我的成本</span></figcaption></figure>
+ <section class="side">
+  <label class="control" for="wage">每单位劳动价格 <output id="price-value"></output><input id="wage" type="range" min="0.5" max="4" step="0.1" value="1"></label>
+  <label class="control" for="labor">我选的劳动 L <output id="labor-value"></output><input id="labor" type="range" min="2" max="8" step="0.1" value="6"></label>
+  <div class="measure cost-lines"><div><span>对应资本 K</span><b id="capital"></b></div><div><span>我的成本</span><b id="mycost"></b></div><div><span>最低成本</span><b id="mincost"></b></div></div>
+  <div class="measure"><small>同产量可节省</small><output class="number" id="gap"></output></div>
+ </section>
+</div>
+<p class="foot">每单位资本价格为 1。保持 <span class="equation">q = √(LK) = 4</span>，每个可选组合都满足 <span class="equation">K = 16/L</span>。</p>
+</main>
+<script>
+function render() {
+  const w=val('wage'),l=val('labor'),k=16/l,c=w*l+k,lo=4/Math.sqrt(w),ko=4*Math.sqrt(w),minimum=8*Math.sqrt(w);
+  const X=v=>39+v*345/10,Y=v=>288-v*250/10;
+  let art='<defs><clipPath id="iso-region"><rect x="39" y="38" width="345" height="250"/></clipPath></defs>';
+  for(let i=0;i<=10;i+=2){
+    art+=seg(X(i),Y(0),X(i),Y(10),'stroke="#dde1ec"')+seg(X(0),Y(i),X(10),Y(i),'stroke="#dde1ec"');
+    art+=txt(X(i),Y(0)+17,i,'text-anchor="middle"')+txt(X(0)-8,Y(i)+4,i,'text-anchor="end"');
+  }
+  art+=txt(12,20,'资本 K')+txt(384,323,'劳动 L','text-anchor="end"')+'<g clip-path="url(#iso-region)">';
+  const points=sequence(150,s=>{const x=1.6+8.4*s;return [X(x),Y(16/x)];});
+  const shade=[...points,[X(10),Y(10)],[X(1.6),Y(10)]];
+  art+=pathLine(shade,'fill="#e4e6f6" fill-opacity=".55"');
+  art+=seg(X(0),Y(c),X(10),Y(c-10*w),'stroke="#b87140" stroke-width="2.2" stroke-dasharray="8 5"');
+  art+=seg(X(0),Y(minimum),X(10),Y(minimum-10*w),'stroke="#24816d" stroke-width="2.5"');
+  art+=pathLine(points,'stroke="#575bad" stroke-width="3.4" fill="none"');
+  art+=point(X(lo),Y(ko),7,'fill="#267460" stroke="#fff" stroke-width="2.4"');
+  art+=point(X(l),Y(k),4.5,'fill="#c17639" stroke="#fff" stroke-width="2"')+'</g>';
+  art+=txt(X(lo),Y(ko)-13,'切点','text-anchor="middle" style="fill:#196a54"');
+  byId('iso').innerHTML=art;
+  text('price-value',fmt(w,1));text('labor-value',fmt(l,1));text('capital',fmt(k));text('mycost',fmt(c));text('mincost',fmt(minimum));text('gap',fmt(Math.max(0,c-minimum)));
+  writeState({wage:w,labor:l,capital:+fmt(k,5),cost:+fmt(c,5),optimumLabor:+fmt(lo,5),optimumCapital:+fmt(ko,5),minimumCost:+fmt(minimum,5),saving:+fmt(c-minimum,5)});
+}
+byId('wage').oninput=byId('labor').oninput=render;
+const iso=byId('iso');
+iso.addEventListener('pointerdown',event=>{
+  const location=new DOMPoint(event.clientX,event.clientY).matrixTransform(iso.getScreenCTM().inverse());
+  if(location.x>=39&&location.x<=384&&location.y>=38&&location.y<=288)field('labor',Math.round(clamp((location.x-39)*10/345,2,8)*10)/10);
+});
+render();
+</script>

@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; --ink:#243147; --muted:#526177; --line:#d4dce5; --accent:#326d75; --wash:#eef5f4; --second:#c56c38; --paper:#fffefb; }
+body { margin:0; color:var(--ink); background:var(--paper); font:15px/1.55 "Noto Sans CJK SC","PingFang SC",system-ui,sans-serif; }
+main { padding:clamp(13px,2.65vw,25px); }
+p,figure,dl,dd { margin:0; }
+.caption { color:var(--muted); font-size:14px; line-height:1.65; margin-bottom:15px; }
+.split { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(215px,.83fr); align-items:start; gap:clamp(15px,2.6vw,27px); }
+figure svg { display:block; width:100%; height:auto; overflow:hidden; }
+.side { display:grid; gap:14px; }
+.control { display:grid; grid-template-columns:1fr auto; gap:3px 8px; align-items:baseline; font-weight:550; color:var(--ink); }
+.control input { grid-column:1 / -1; width:100%; min-height:32px; margin:0; accent-color:var(--accent); cursor:pointer; }
+.control output,output,.number { font-variant-numeric:tabular-nums; }
+.control output { color:var(--accent); font-size:16px; }
+button,select,input { font:inherit; }
+button { color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:5px 9px; cursor:pointer; }
+button:hover { background:var(--wash); }
+button[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:#fff; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.presets { display:flex; flex-wrap:wrap; gap:5px; }
+.number { font:600 clamp(24px,3.7vw,36px)/1.18 Georgia,"Noto Serif CJK SC",serif; color:var(--accent); }
+.measure { border-top:1px solid var(--line); padding-top:10px; }
+.measure small,.legend,.foot { color:var(--muted); font-size:13px; }
+.measure small,.measure .number { display:block; }
+.legend { display:flex; flex-wrap:wrap; gap:5px 15px; margin-top:8px; }
+.legend span { display:inline-flex; align-items:center; gap:6px; }
+.legend i { width:15px; height:3px; background:var(--swatch); }
+.foot { margin-top:14px; padding-top:9px; border-top:1px solid var(--line); }
+.equation { font-family:Georgia,"Noto Serif CJK SC",serif; font-size:1.12em; }
+output { white-space:nowrap; }
+@media(max-width:595px) {
+  .split { grid-template-columns:minmax(0,1fr);gap:15px; }
+  .caption { margin-bottom:10px; }
+  .side { gap:11px; }
+  .control input { min-height:38px; }
+  button { min-height:38px; }
+}

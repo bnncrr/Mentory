@@ -1,0 +1,68 @@
+<style>
+.ode { --accent:#226b6b; --wash:#edf6f2; }
+.phase { padding:5px; border-radius:10px; background:#172e39; color:#e1f4ed; }
+.phase text { font:12px system-ui,sans-serif; fill:#c9d7d8; }
+.phase .axis-name { font:italic 15px Georgia,serif; fill:#f0fff6; }
+#verdict { font-size:19px; font-weight:650; }
+#radius-chart { width:100%; height:auto; display:block; }
+</style>
+<main>
+<p class="caption">从点 (1, 0) 出发。调节 α，看同一初值沿旋线向内、沿圆周或向外运动。</p>
+<div class="split">
+ <figure><div class="phase"><svg id="phase" viewBox="0 0 416 360" role="img" aria-label="线性系统方向场和从同一初值出发的轨迹"></svg></div>
+ <figcaption class="legend"><span><i style="--swatch:#2b817c"></i>已经走过</span><span><i style="--swatch:#a6b6bc"></i>到一圈时的轨迹</span></figcaption></figure>
+ <section class="side">
+  <label class="control" for="alpha">径向增长率 α <output id="alpha-value"></output><input id="alpha" type="range" min="-0.20" max="0.20" step="0.01" value="-0.16"></label>
+  <div class="presets" aria-label="对照三种平衡点"><button type="button" data-alpha="-0.16">内旋</button><button type="button" data-alpha="0">闭轨</button><button type="button" data-alpha="0.16">外旋</button></div>
+  <label class="control" for="turns">观察到 <output id="turn-value"></output><input id="turns" type="range" min="0" max="1" step="0.01" value="0.75" aria-label="已走圈数"></label>
+  <div class="measure"><small>与原点的距离 r(t)</small><output class="number" id="radius"></output><svg id="radius-chart" viewBox="0 0 224 55" role="img" aria-label="半径随时间变化"></svg><div id="verdict"></div></div>
+ </section>
+</div>
+<p class="foot"><span class="equation">x′ = αx − y，y′ = x + αy</span>。旋转角速度为 1，每圈用时 2π。半径满足 <span class="equation">r(t) = e<sup>αt</sup></span>。</p>
+</main>
+<script>
+function render() {
+  const a=val('alpha'), turns=val('turns'), end=2*Math.PI, t=end*turns;
+  const radius=Math.exp(a*t), last=Math.exp(a*end);
+  const bound=Math.max(1.5,Math.ceil(last*2.3)/2);
+  const scale=142/bound, cx=206,cy=176;
+  const screen=(x,y)=>[cx+x*scale,cy-y*scale];
+  const orbit=(time,angle=0)=>{
+    const r=Math.exp(a*time);
+    return screen(r*Math.cos(time+angle),r*Math.sin(time+angle));
+  };
+  let art='<defs><clipPath id="field"><rect x="22" y="13" width="370" height="321" rx="5"/></clipPath></defs><g clip-path="url(#field)">';
+  const step=bound<2?.4:bound<3?.6:.9;
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+    if(i===0&&j===0)continue;
+    const x=i*step,y=j*step;
+    const [u,v]=screen(x,y),dx=a*x-y,dy=x+a*y,n=Math.hypot(dx,dy);
+    const ex=dx/n,ey=-dy/n;
+    art+=seg(u-5*ex,v-5*ey,u+5*ex,v+5*ey,'stroke="#719194" stroke-width="1"');
+    art+=seg(u+5*ex,v+5*ey,u+2*ex-2*ey,v+2*ey+2*ex,'stroke="#719194" stroke-width="1"');
+  }
+  art+=seg(22,cy,392,cy,'stroke="#66808a"')+seg(cx,13,cx,334,'stroke="#66808a"');
+  art+=point(cx,cy,scale,'fill="none" stroke="#91a7ae" stroke-dasharray="3 5" opacity=".65"');
+  for(const angle of [0,2*Math.PI/3,4*Math.PI/3]){
+    art+=pathLine(sequence(150,s=>orbit(s*end,angle)),'fill="none" stroke="#a1c2bc" stroke-width="1.5" opacity="'+(angle===0?.78:.22)+'"');
+  }
+  art+=pathLine(sequence(150,s=>orbit(s*t)),'fill="none" stroke="#84eee0" stroke-width="3.8" stroke-linecap="round"');
+  const start=screen(1,0),p=orbit(t);
+  art+=point(...start,4,'stroke="#fbdd9c" fill="#172e39" stroke-width="2"')+point(...p,7,'fill="#ffcf6e" stroke="#332c20" stroke-width="2"');
+  art+=point(cx,cy,2.7,'fill="#e4fbef"')+'</g>';
+  art+=txt(cx-5,cy+15,'0','text-anchor="end"')+txt(start[0],cy+19,'1','text-anchor="middle"')+txt(396,cy+5,'x','class="axis-name"')+txt(cx+8,20,'y','class="axis-name"');
+  byId('phase').innerHTML=art;
+  const high=Math.max(last,1)*1.12,low=Math.min(last,1)*.85;
+  const radial=s=>[7+s*210,43-34*(Math.exp(a*s*end)-low)/(high-low)];
+  byId('radius-chart').innerHTML=seg(7,radial(0)[1],217,radial(0)[1],'stroke="#a6b8b7" stroke-dasharray="3 4"')+
+    pathLine(sequence(90,s=>radial(s)),'stroke="#2f7774" stroke-width="2.1" fill="none"')+point(...radial(turns),4,'fill="#b46d19"');
+  text('alpha-value',(a>0?'+':'')+fmt(a));text('turn-value',fmt(turns)+' 圈');text('radius',fmt(radius,3));
+  const stability=a<0?'原点渐近稳定':a>0?'原点不稳定':'原点稳定，半径恒定';
+  text('verdict',stability);
+  for(const b of document.querySelectorAll('[data-alpha]'))b.setAttribute('aria-pressed',String(Number(b.dataset.alpha)===a));
+  writeState({alpha:a,turns,radius:Number(radius.toFixed(6)),stability});
+}
+byId('alpha').oninput=byId('turns').oninput=render;
+document.querySelectorAll('[data-alpha]').forEach(b=>b.onclick=()=>field('alpha',b.dataset.alpha));
+render();
+</script>

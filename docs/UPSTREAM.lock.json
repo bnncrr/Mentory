@@ -1,0 +1,113 @@
+{
+  "recorded_at": "2026-11-17T16:55:10.259Z",
+  "purpose": "Pinned reference source checkouts; installed package resolution remains in the local npm lockfiles.",
+  "sources": [
+    {
+      "name": "DS-Bot",
+      "path": ".upstream/DS-Bot",
+      "url": "https://github.com/Fei2411/DS-Bot.git",
+      "commit": "5e9b7da8882da3b68d8a0624342708c2150a9156"
+    },
+    {
+      "name": "OpenMAIC",
+      "path": ".upstream/OpenMAIC",
+      "url": "https://github.com/THU-MAIC/OpenMAIC.git",
+      "commit": "2da5a456e4f0330fe0963fbd0da22869c6fb9870"
+    },
+    {
+      "name": "dsh-openmaic",
+      "path": ".upstream/dsh-openmaic",
+      "url": "https://github.com/THU-MAIC/dsh-openmaic.git",
+      "commit": "09c1693cfe83224db89fdd4abd245ac9174d3a05"
+    }
+  ],
+  "installed_runtime": {
+    "@deepseek-ai/dsh": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-agent-loop": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-api-session-controller": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-app-boot": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-base": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-experimental-voice-input-bundle": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-launch-environment": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-llm-deepseek-api-key": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-scope": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-session": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-session-persistence-jsonl": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-skill-office": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-typert-protocol": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-web": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-web-app": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-workspace": "0.2.2-rc.1",
+    "@deepseek-ai/libreoffice-kit": "0.1.5",
+    "ds-bot": "0.3.8",
+    "pnpm": "11.7.0"
+  },
+  "tools": {
+    "pnpm": "10.34.0",
+    "playwright": "1.64.1"
+  },
+  "runtime_composition": {
+    "entry": "server/runtime/bootstrap.mjs",
+    "adapter": "server/runtime/index.mjs",
+    "package_lock": ".runtime/package-lock.json",
+    "peer_resolution": "Explicit DSH 0.2.2-rc.1 peers replace automatically hoisted 0.0.1-rc.* packages; npm install and npm ls --depth=0 pass.",
+    "api_protocol": "DeepSeek native Messages plus DSH pi-ai routes for OpenAI Chat Completions, Responses and Anthropic Messages",
+    "speech": "Independent Cordis 0.2.2-rc.1 speech-to-text / speech-to-text-sensevoice composition; official pinned int8 model manifest, Silero VAD and local sherpa-onnx worker",
+    "persistence": "DSH JSONL sessions + DS Bot roster, Markdown memory, SQLite chat index in dataDir/harness",
+    "context": {
+      "checkTokens": 40000,
+      "retainTokens": 6000,
+      "handoffRecentTokens": 6000
+    },
+    "verification": [
+      "tests/runtime-core.test.mjs",
+      "tests/runtime-continuity.test.mjs",
+      "tests/runtime-delegation.test.mjs",
+      "tests/runtime-auxiliary.test.mjs",
+      "tests/runtime-real.mjs",
+      "tests/runtime-delegation-real.mjs",
+      "scripts/verify-native-dsbot.mjs",
+      "tests/runtime-isolation.test.mjs"
+    ],
+    "delegation": "Product consult_teacher creates a locked child run; DS Bot deliver(role=request,audience=user) reaches the existing tutor with full teaching tools and writes a real exchange ledger.",
+    "data_write_lock": {
+      "package": "@deepseek-ai/node-addon-system",
+      "version": "0.1.2",
+      "primitive": "tryLockExclusive(fd)",
+      "scope": "Entire application dataDir, acquired before any store initialization",
+      "lifecycle": "Descriptor-owned kernel flock; releases on close or process death"
+    },
+    "startup_api": "@deepseek-ai/dsh/profile-boot.runProfile",
+    "profile": "mentory",
+    "bundles": [
+      "@deepseek-ai/dsh-base",
+      "@deepseek-ai/dsh-web-app",
+      "@deepseek-ai/dsh-experimental-voice-input-bundle",
+      "ds-bot"
+    ],
+    "official_release_sha256": "77c1fec8a2e41467a3a190dc267aa6c0528f06cb9cf0d35b20ff9ae3347f46a8",
+    "compatibility": {
+      "ds-bot/src/host/parts.js": {
+        "sha256": "5c36ae691ed800b2268f8655438d6eb2f8300086ece5e04c7f69e8e7ae07ec1d",
+        "adapter": "server/runtime/ds-bot-host.mjs",
+        "purpose": "Track the detached idle context check to keep cancellation, model selection, and rollover in the originating product turn."
+      },
+      "ds-bot/src/host/capabilities.js": {
+        "sha256": "de00bf540137da28f4bd3e28cec2af87b95a5f9672e4f5461da9c9e94a1cc1c3",
+        "adapter": "server/runtime/ds-bot-host.mjs",
+        "purpose": "Reconcile saved capabilities only in owner-private sessions while Mentory's full-access preset is active."
+      }
+    },
+    "office": {
+      "skills": "@deepseek-ai/dsh-skill-office",
+      "engine": "@deepseek-ai/libreoffice-kit",
+      "python": ".runtime/office/requirements.txt",
+      "verification": "tests/office-workflow.mjs"
+    }
+  }
+}

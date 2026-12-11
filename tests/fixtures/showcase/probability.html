@@ -1,0 +1,80 @@
+<style>
+.probability { --accent:#126d68; --wash:#ebf5f3; --paper:#fefefd; }
+.pool { display:flex;gap:5px;align-items:center;margin:2px 0 13px; }
+.pool span { width:17px;height:17px;border-radius:50%;border:1px solid #718581; }
+.pool .teal {background:#338b85;border-color:#247772;} .pool .gold {background:#e0b35b;border-color:#b18741;} .pool .white {background:#fff;}
+.pool small { color:var(--muted);margin-left:5px; }
+.matrix { width:100%;border-spacing:4px; table-layout:fixed; }
+.matrix th { font-size:13px;font-weight:550;color:#536378; }
+.matrix th:first-child { width:32px; }
+.matrix td { padding:0; }
+.matrix button { border:1px solid transparent;display:block;border-radius:6px;width:100%;min-height:47px;font:600 17px/1.1 Georgia,serif; }
+.matrix button[data-lock="true"] { border-color:#296c69; }
+.matrix button[aria-pressed="true"] { outline:2px solid #2a4264;outline-offset:1px;box-shadow:inset 0 0 0 2px #fff; }
+.matrix button:disabled { background:#f0f1ef;color:#8e9998;cursor:default; }
+.matrix footer { font-size:13px; }
+.axis-cap { color:#4c6271;font-size:13px;}
+.pair {display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+.pair .measure { min-width:0; }
+.pair .number {font-size:clamp(23px,3.25vw,31px); }
+#conditional { color:#906420; }
+#event { font-weight:600; }
+@media(max-width:595px){.matrix button {min-height:41px;}}
+</style>
+<main>
+<p class="caption">袋中有 3 枚青色、2 枚金色、2 枚白色筹码，等可能地不放回抽取。点一个格子，比较联合概率与已知金色枚数后的条件概率。</p>
+<div class="split">
+ <section><div class="pool" aria-label="3 青，2 金，2 白"><span class="teal"></span><span class="teal"></span><span class="teal"></span><span class="gold"></span><span class="gold"></span><span class="white"></span><span class="white"></span><small>共 7 枚</small></div>
+  <div class="axis-cap">行 X 为青色枚数，列 Y 为金色枚数</div>
+  <table class="matrix" aria-label="每格为该组合的联合概率"><thead><tr><th scope="col">X / Y</th><th scope="col">0 金</th><th scope="col">1 金</th><th scope="col">2 金</th></tr></thead><tbody id="cells"></tbody></table>
+  <small class="axis-cap">边框同列的格子构成给定 Y 后的样本空间。</small>
+ </section>
+ <section class="side">
+  <label class="control" for="sample">一次抽取 <output id="sample-value"></output><input id="sample" type="range" min="1" max="5" step="1" value="2"></label>
+  <input type="hidden" id="selected" value="1,1">
+  <div id="event"></div>
+  <div class="pair"><div class="measure"><small>联合概率</small><output class="number" id="joint"></output></div><div class="measure"><small>同列内的概率</small><output class="number" id="conditional"></output></div></div>
+  <div id="ways"></div><div class="measure" id="condition"></div>
+ </section>
+</div>
+<p class="foot">同一个格子的组合数保持不变。给定 Y 后，分母只计算选中列内的组合。</p>
+</main>
+<script>
+function choose(n,k){if(k<0||k>n)return 0;let a=1;for(let i=1;i<=k;i++)a=a*(n-i+1)/i;return a;}
+function gcd(a,b){return b?gcd(b,a%b):a;}
+function frac(n,d){const g=gcd(n,d);return (d/g===1)?String(n/g):(n/g)+'/'+(d/g);}
+function render() {
+  const n=val('sample'),N=choose(7,n);
+  const count=(x,y)=>choose(3,x)*choose(2,y)*choose(2,n-x-y);
+  let [x,y]=byId('selected').value.split(',').map(Number);
+  if(!count(x,y)){
+    const feasible=[];for(let i=0;i<=3;i++)for(let j=0;j<=2;j++)if(count(i,j))feasible.push([i,j]);
+    [x,y]=feasible.sort((a,b)=>Math.abs(a[0]-x)+Math.abs(a[1]-y)-Math.abs(b[0]-x)-Math.abs(b[1]-y))[0];
+    byId('selected').value=x+','+y;
+  }
+  let html='';
+  for(let i=0;i<=3;i++){
+    html+='<tr><th scope="row">'+i+' 青</th>';
+    for(let j=0;j<=2;j++){
+      const ways=count(i,j),p=ways/N,tone=Math.min(1,p/.5);
+      const bg='rgb('+[231-180*tone,245-111*tone,239-109*tone].map(Math.round).join(',')+')';
+      const fg=tone>.65?'#fff':'#234745';
+      html+='<td><button type="button" data-cell="'+i+','+j+'" data-lock="'+(j===y)+'" aria-pressed="'+(i===x&&j===y)+'" aria-label="'+i+'青 '+j+'金，'+frac(ways,N)+'" '+
+        (ways?'style="background:'+bg+';color:'+fg+'"':'disabled')+'>'+frac(ways,N)+'</button></td>';
+    }
+    html+='</tr>';
+  }
+  const active=document.activeElement?.dataset.cell;
+  byId('cells').innerHTML=html;
+  if(active)byId('cells').querySelector('[data-cell="'+active+'"]')?.focus({preventScroll:true});
+  const ways=count(x,y),group=choose(2,y)*choose(5,n-y);
+  text('sample-value',n+' 枚');text('event',x+' 青 · '+y+' 金 · '+(n-x-y)+' 白');
+  text('joint',frac(ways,N));text('conditional',frac(ways,group));
+  text('ways','全部 '+N+' 种等可能组合中，选中这一格有 '+ways+' 种。');
+  text('condition','恰好 '+y+' 金的组合共有 '+group+' 种。给定这一列后，选中格占 '+frac(ways,group)+'。');
+  writeState({draw:n,teal:x,gold:y,white:n-x-y,totalWays:N,cellWays:ways,columnWays:group,joint:frac(ways,N),conditional:frac(ways,group)});
+}
+byId('cells').onclick=e=>{const b=e.target.closest('[data-cell]');if(b&&!b.disabled)field('selected',b.dataset.cell);};
+byId('sample').oninput=byId('selected').oninput=render;
+render();
+</script>

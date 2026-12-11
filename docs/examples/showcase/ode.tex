@@ -1,0 +1,30 @@
+\input{intro}
+\begin{document}
+\sheet{二维线性自治系统相平面与稳定性分析}{微分方程}
+\section{迹、行列式与固定的矩阵族}
+对 $\dot{\mathbf x}=A\mathbf x$，令 $\tau=\mathrm{tr}(A)$、$\Delta=\det(A)$，则特征根满足 $\lambda^2-\tau\lambda+\Delta=0$。为固定坐标系中的比较，取
+\[
+A(\tau,\Delta)=\begin{pmatrix}0&1\\-\Delta&\tau\end{pmatrix}.
+\]
+于是 $x'=y,y'=-\Delta x+\tau y$；移动控制点 $(\tau,\Delta)$ 时，同步看相图与抛物线 $\Delta=\tau^2/4$。每条轨线仍由初值决定，不能把所有轨线都画成同一个方向。
+\section{分别穿越三条边界}
+\begin{tabular}{lll}
+\toprule
+路径 & 边界 & 观察 \\
+\midrule
+$\Delta=1,\;\tau:-1\to1$ & $\tau=0$ & 稳定焦点、中心、不稳定焦点\\
+$\tau=-1,\;\Delta:1\to0.1$ & $\Delta=1/4$ & 焦点、退化节点、节点\\
+$\tau=-1,\;\Delta:0.1\to-1$ & $\Delta=0$ & 节点、平衡直线、鞍点\\
+\bottomrule
+\end{tabular}
+\section{边界辨析}
+判别式为零只保证重根。允许不同矩阵时，可能为星形节点，也可能是只有一个特征方向的退化节点；本矩阵族上方的 1 保证非标量。行列式为零、迹非零时，存在一条平衡直线。有一个零特征根并不说明所有初值都静止。
+\newpage
+\section{待订正草稿}
+学生写道：因为 $\tau=-1<0$，$\Delta=-2$，所以两个根都小于零。又因为判别式为 $9>0$，原点是稳定节点。
+\begin{enumerate}
+\item 计算根，画出本矩阵族的两条特征直线，指出流入和流出的方向。
+\item 取 $(x_0,y_0)=(1,0)$，按两个特征向量分解初值，说明为何距离最终增长。
+\item 把同一个初值放到 $\Delta=0$。它会在哪里停止？与 $\Delta=0.05$ 比较长期行为。
+\end{enumerate}
+\end{document}

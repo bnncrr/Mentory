@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {createApp} from '../server/app.mjs';
+import {archiveCollection} from '../server/source-collections.mjs';
+
+const root=path.resolve('.');
+process.env.PLAYWRIGHT_BROWSERS_PATH=path.join(root,'.tools/browsers');
+const {chromium}=createRequire(import.meta.url)('../.tools/node_modules/playwright');
+const dir=await fs.mkdtemp(path.join(root,'test-results','directory-'));
+const source=path.join(dir,'声音田野'), common='溪边定点记录\n伴随鸟鸣，环境声稳定。';
+const picture=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+k9x0AAAAASUVORK5CYII=','base64');
+for(const [relative,content] of [
+  ['拾音/清晨/溪边记录.txt',common],['访谈备份/溪边记录.txt',common],
+  ['风向.md','# 风向日志\n\n![风向](images/清晨风向.png)'],['images/清晨风向.png',picture],['器材.txt','手持记录仪'],
+  ...Array.from({length:94},(_,i)=>['images/参考-'+i+'.png',picture]),
+]){
+  const target=path.join(source,relative);await fs.mkdir(path.dirname(target),{recursive:true});await fs.writeFile(target,content);
+}
+const app=await createApp({mock:true,port:0,dataDir:path.join(dir,'data')});
+let browser;
+try{
+  const url=await app.listen(),{course}=await app.store.createCourse({name:'声音田野方法'}),errors=[];
+  const route='/api/courses/'+course.id+'/library-directory';
+  browser=await chromium.launch();
+  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  page.setDefaultTimeout(8000);page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(url+'/#chat/'+course.teacherId);await page.locator('#files-nav').click();
+  await page.getByText('还没有文件',{exact:true}).waitFor();
+  await page.getByText('上传讲义、作业或其他学习资料。').waitFor();
+  assert.equal(await page.locator('[data-lib-catalog]').count(),0);
+  const post=(endpoint,data)=>page.request.post(url+endpoint,{data});
+  const upload=(name,text)=>post('/api/upload',{courseId:course.id,name,data:Buffer.from(text).toString('base64')});
+  const action=details=>post(route,details);
+  const browse=async dir=>(await page.request.get(url+route+'?'+new URLSearchParams({path:dir}))).json();
+  await archiveCollection(app.store,{directory:source,courseId:course.id});
+  await page.reload();
+  await page.getByRole('heading',{name:/声音田野方法/}).first().waitFor();
+  const getFolder=name=>page.locator('.lib-directory').filter({has:page.getByText(name,{exact:true})});
+  await getFolder('声音田野').click();await getFolder('拾音').click();await getFolder('清晨').click();
+  const record=app.store.getCourse(course.id).materials.find(f=>f.name==='溪边记录.txt');assert.equal(record.locations.length,2);
+  const search=page.getByRole('searchbox',{name:'搜索课程资料'});
+  await search.fill('访谈备份/溪边记录');const manage=page.getByRole('button',{name:'管理 溪边记录.txt',exact:true});
+  await manage.waitFor();assert.equal(await manage.count(),1);
+  assert.equal(await (await page.request.get(url+record.url)).text(),common);
+  await page.getByRole('button',{name:'全部文件',exact:true}).click();
+  await page.getByRole('button',{name:'新建文件夹'}).click();await page.getByLabel('文件夹名称').fill('待分析');
+  await page.getByRole('button',{name:'创建文件夹'}).click();await page.locator('.lib-breadcrumb [aria-current]').filter({hasText:'待分析'}).waitFor();
+  const picker=page.waitForEvent('filechooser');await page.getByRole('button',{name:'上传文件'}).click();
+  await (await picker).setFiles({name:'课堂记录.txt',mimeType:'text/plain',buffer:Buffer.from('野外记录')});
+  await page.getByRole('button',{name:'管理 课堂记录.txt'}).waitFor();
+  const fresh=app.store.getCourse(course.id).materials.find(f=>f.name==='课堂记录.txt');assert.equal(fresh.indexSection,'待分析');
+  await search.fill('溪边记录');await manage.click();await page.getByRole('button',{name:'移动到文件夹'}).click();
+  await page.getByLabel('移到文件夹').selectOption('待分析');await page.getByRole('button',{name:'移动',exact:true}).click();
+  await page.locator('#modal').waitFor({state:'hidden'});await manage.waitFor();assert.equal(app.store.getCourse(course.id).materials.find(f=>f.id===record.id).indexSection,'待分析');
+  await page.getByRole('button',{name:'全部文件',exact:true}).click();
+  const folderManage=name=>page.getByRole('button',{name:'管理文件夹 '+name,exact:true});
+  await folderManage('待分析').click();await page.getByLabel('文件夹名称').fill('观察记录');await page.getByRole('button',{name:'保存更改'}).click();
+  await getFolder('观察记录').waitFor();
+  await folderManage('观察记录').click();await page.getByRole('button',{name:'移至回收站'}).click();await page.locator('[data-lib-confirm]').click();
+  await page.getByRole('button',{name:'回收站 (1)'}).click();await page.getByRole('button',{name:'恢复',exact:true}).click();await getFolder('观察记录').click();
+  await manage.waitFor();assert.equal((await browse('观察记录')).total,2);
+  await search.fill('清晨风向.png');const figure=page.locator('.lib-file').filter({has:page.getByRole('button',{name:'清晨风向.png',exact:true})});
+  await figure.getByRole('button',{name:'清晨风向.png',exact:true}).click();
+  const image=page.getByRole('tabpanel').filter({visible:true}).locator('img');
+  await image.waitFor();
+  await image.evaluate(el=>el.decode());
+  assert.equal(await image.evaluate(el=>el.naturalWidth),1);
+  const original=await image.getAttribute('src');await figure.getByRole('button',{name:'管理 清晨风向.png'}).click();
+  await page.getByLabel('文件名',{exact:true}).fill('东风.png');await page.getByRole('button',{name:'保存名称'}).click();
+  await search.fill('东风');await page.getByRole('button',{name:'东风.png',exact:true}).waitFor();
+  await page.getByRole('button',{name:'和私教共读 东风.png'}).click();await page.waitForFunction(()=>document.querySelector('.reader-region-surface img')?.naturalWidth===1);
+  await page.locator('#files-nav').click();await search.fill('');await page.getByRole('button',{name:'全部文件',exact:true}).click();
+  await getFolder('声音田野').click();await getFolder('images').click();
+  await page.getByRole('button',{name:'显示更多'}).waitFor();assert.equal(await page.locator('.lib-materials .lib-file').count(),60);
+  await page.getByRole('button',{name:'显示更多'}).click();await page.waitForFunction(()=>document.querySelectorAll('.lib-materials .lib-file').length===95);
+  assert.equal((await page.request.get(new URL(original,url).href)).status(),200);
+  await page.getByRole('button',{name:'全部文件',exact:true}).click();
+  await folderManage('声音田野').click();await page.getByLabel('文件夹名称').fill('课程资料包');await page.getByRole('button',{name:'保存更改'}).click();
+  await getFolder('课程资料包').click();
+  const assetRow=(await browse('课程资料包/images')).files[0];assert.ok(assetRow.asset);
+  // Restoring a folder must be atomic if its path was reused during its time in the bin.
+  assert.ok((await action({action:'trashFolder',path:'观察记录'})).ok());
+  const removed=(await(await page.request.get(url+'/api/courses/'+course.id+'/library')).json()).trash[0];
+  assert.ok((await action({action:'mkdir',path:'观察记录'})).ok());
+  assert.equal((await action({action:'restoreFolder',id:removed.id})).status(),409);
+  assert.ok(!app.store.getCourse(course.id).materials.some(m=>m.id===record.id));
+  assert.ok((await action({action:'moveFolder',path:'观察记录',to:'草稿'})).ok());
+  assert.ok((await action({action:'restoreFolder',id:removed.id})).ok());
+  const catalogue=app.store.getCourse(course.id),note=catalogue.materials.find(file=>file.name==='风向.md');
+  const stableImage=new URL('images/'+encodeURIComponent('清晨风向.png'),new URL(note.url,url)).href;
+  assert.equal(stableImage,new URL(original,url).href);
+  assert.ok((await action({action:'trashFolder',path:'课程资料包'})).ok());
+  assert.deepEqual(await (await page.request.get(stableImage)).body(),picture);
+  assert.match(await (await page.request.get(url+note.url)).text(),/images\/清晨风向.png/);
+  const removedPackage=(await(await page.request.get(url+'/api/courses/'+course.id+'/library')).json()).trash.find(f=>f.folder&&f.name==='课程资料包');
+  assert.ok(removedPackage);
+  assert.equal((await action({action:'restoreFile',id:assetRow.id})).status(),409);
+  assert.ok((await action({action:'restoreFolder',id:removedPackage.id})).ok());
+  assert.equal((await browse('课程资料包/images')).total,95);
+  assert.deepEqual(await (await page.request.get(stableImage)).body(),picture);
+  const originalsPath=path.join(catalogue.workDir,'originals');
+  const originalFiles=(await fs.readdir(originalsPath)).sort();
+  const collision=await post('/api/upload',{courseId:course.id,folder:'观察记录',name:'课堂记录.txt',data:Buffer.from('同名的不同内容').toString('base64')});
+  assert.equal(collision.status(),409);
+  assert.deepEqual((await fs.readdir(originalsPath)).sort(),originalFiles);
+  const oldRevision=(await browse('')).revision;
+  const standalone=await upload('临时.txt','临时');assert.ok(standalone.ok());
+  assert.equal((await action({action:'mkdir',path:'冲突版本',expectedRevision:oldRevision})).status(),409);
+  await fs.appendFile(path.join(course.workDir,'INDEX.md'),'\n先读 **风向日志**，再核对溪边的记录。\n');
+  await page.locator('[data-lib-document="INDEX.md"]').click();
+  assert.equal(await page.getByRole('button',{name:'编辑导读'}).count(),0);
+  await page.getByRole('tabpanel').filter({visible:true}).locator('.lib-prose strong').filter({hasText:'风向日志'}).waitFor();
+  await page.getByRole('tablist').getByRole('button',{name:/关闭 INDEX[.]md/}).click();
+  const {course:second}=await app.store.createCourse({name:'转录与校对'});
+  await page.reload();await page.locator('#files-nav').click();
+  const places=page.getByRole('navigation',{name:'资料位置'});
+  async function select(id){
+    await places.locator('[data-lib-scope="'+id+'"]').click();
+  }
+  await page.locator('[data-course-upload="'+course.id+'"]').waitFor();
+  const secondRoute=url=>decodeURIComponent(url.pathname)==='/api/courses/'+second.id+'/library-directory';
+  let release;const pending=new Promise(resolve=>{release=resolve;});
+  await page.route(secondRoute,async route=>{
+    await pending;await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'暂时无法打开目录'})});
+  });
+  await select(second.id);await page.getByRole('status').filter({hasText:'正在打开资料'}).waitFor();
+  assert.equal(await page.locator('.lib-files,.lib-actions,[data-course-upload]').count(),0);
+  await select('advisor');
+  await page.locator('[data-space-document=agreement]').waitFor();
+  assert.equal(await places.locator('[data-lib-scope=advisor]').evaluate(el=>el===document.activeElement),true);
+  assert.equal(new URL(page.url()).hash,'#files/advisor');
+  await select(course.id);await page.locator('[data-course-upload="'+course.id+'"]').waitFor();
+  release();await select(second.id);await page.getByRole('button',{name:'重新打开'}).waitFor();
+  await page.unroute(secondRoute);await page.getByRole('button',{name:'重新打开'}).click();
+  await page.locator('[data-course-upload="'+second.id+'"]').waitFor();
+  await select(course.id);await page.locator('[data-course-upload="'+course.id+'"]').waitFor();
+  await page.setViewportSize({width:320,height:760});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.screenshot({path:path.join(dir,'mobile.png')});assert.deepEqual(errors,[]);
+  console.log('课程目录浏览、新建/改名/移动/整夹回收恢复、同名冲突、随文配图与分页、课内搜索、原件引用和窄屏通过。',dir);
+}finally{await browser?.close();await app.close();}

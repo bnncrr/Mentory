@@ -1,0 +1,65 @@
+<style>
+.accounting { --accent:#38665c; --wash:#edf5ef; }
+#steps { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:16px; }
+#steps button { font-size:13px;padding:7px 2px; }
+.ledger { display:grid;grid-template-columns:1fr 1fr;gap:0 18px;border-top:2px solid #526e62;border-bottom:1px solid var(--line);padding:11px 0 14px; }
+.ledger p { color:var(--muted);font-size:12px; }
+.entry { display:flex;justify-content:space-between;align-items:baseline;gap:4px; }
+.entry b { font:600 20px/1.4 Georgia,serif; }
+.bridge { margin-top:15px;display:grid;gap:13px; }
+.bridge>div { display:grid;grid-template-columns:97px 1fr auto;gap:8px;align-items:center; }
+.bridge .track { height:11px; border-radius:3px;background:#f0eee8;display:flex;overflow:hidden; }
+.track i { height:100%;min-width:0; }
+#cashbar { background:#438477; } #arbar { background:#cc965c; } #equitybar { background:#84988a; }
+.statement { margin-top:14px;display:flex;align-items:center;justify-content:space-between;padding:9px 11px;background:var(--wash); }
+.statement output { font-size:20px; }
+#readouts { display:flex;gap:16px;justify-content:space-between; }
+#readouts div { width:50%; }
+#readouts small { display:block; }
+#readouts output { font:600 23px Georgia,serif; }
+#cashflow { color:#287967; }
+.accounting .split { grid-template-columns:minmax(0,1.33fr) minmax(195px,.75fr); }
+@media(max-width:595px) { .accounting .split { grid-template-columns:minmax(0,1fr); } .ledger { gap:11px; } .entry { flex-wrap:wrap; } }
+@media(max-width:375px) { .bridge>div { grid-template-columns:72px 1fr auto;gap:4px; } .bridge>div span { font-size:13px; } }
+</style>
+<main>
+<p class="caption">虚构的设计工作室期初有现金和所有者权益各 10,000 元。依次过账，再改收款比例，追踪利润与现金的变化。</p>
+<div id="steps" role="group" aria-label="查看交易发生后的报表"><button data-step="0">期初</button><button data-step="1">赊销服务</button><button data-step="2">收回应收</button><button data-step="3">支付费用</button></div>
+<input id="stage" type="hidden" value="3">
+<div class="split">
+ <section>
+  <div class="ledger"><div><p>借方</p><div class="entry"><span id="debit-name"></span><b id="debit"></b></div></div><div><p>贷方</p><div class="entry"><span id="credit-name"></span><b id="credit"></b></div></div></div>
+  <div class="bridge"><div><span>现金</span><div class="track"><i id="cashbar"></i></div><output id="cash"></output></div><div><span>应收账款</span><div class="track"><i id="arbar"></i></div><output id="ar"></output></div><div><span>所有者权益</span><div class="track"><i id="equitybar"></i></div><output id="equity"></output></div></div>
+  <div class="statement"><span>资产 = 负债 + 权益</span><strong id="balanced"></strong></div>
+ </section>
+ <section class="side">
+  <label class="control" for="sale">已交付服务的合同金额 <output id="sale-value"></output><input id="sale" type="range" min="4000" max="16000" step="1000" value="12000"></label>
+  <label class="control" for="pct">随后收回的比例 <output id="pct-value"></output><input id="pct" type="range" min="0" max="100" step="10" value="50"></label>
+  <div class="measure" id="readouts"><div><small>当期利润</small><output id="profit"></output></div><div><small>经营现金净流量</small><output id="cashflow"></output></div></div>
+ </section>
+</div>
+<p class="foot" id="event-note"></p>
+</main>
+<script>
+function render() {
+  const s=val('stage'), amount=val('sale'), ratio=val('pct')/100, receipt=amount*ratio;
+  const revenue=s>=1?amount:0, paid=s>=2?receipt:0,expense=s>=3?3000:0;
+  const cash=10000+paid-expense,ar=revenue-paid,profit=revenue-expense,flow=paid-expense,equity=10000+profit;
+  const journal=[
+    ['期初现金','期初权益',10000,'期初承接上期余额。本期收入、费用和经营现金流量都从零开始。'],
+    ['应收账款','服务收入',amount,'服务已完成，价款尚未收到。收入和应收账款同时增加。'],
+    ['现金','应收账款',receipt,'本次按面值收回前期已确认的应收款。现金增加，应收账款等额减少。'],
+    ['本期费用','现金',3000,'支付本期已发生的费用 3,000 元。此例忽略税费、折旧与其他业务。'],
+  ][s];
+  text('debit-name',journal[0]);text('credit-name',journal[1]);text('debit',money(journal[2]));text('credit',money(journal[2]));
+  text('event-note',journal[3]);text('sale-value',money(amount)+' 元');text('pct-value',Math.round(ratio*100)+'%');
+  text('cash',money(cash));text('ar',money(ar));text('equity',money(equity));text('profit',money(profit));text('cashflow',money(flow));
+  text('balanced',money(cash+ar)+' = 0 + '+money(equity));
+  for(const [id,value] of [['cashbar',cash],['arbar',ar],['equitybar',equity]])byId(id).style.width=value/260+'%';
+  for(const b of document.querySelectorAll('[data-step]'))b.setAttribute('aria-pressed',String(Number(b.dataset.step)===s));
+  writeState({stage:s,revenue,expense,profit,cash,receivables:ar,equity,operatingCashFlow:flow,received:paid,entry:journal[2]});
+}
+byId('stage').oninput=byId('sale').oninput=byId('pct').oninput=render;
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>field('stage',b.dataset.step));
+render();
+</script>

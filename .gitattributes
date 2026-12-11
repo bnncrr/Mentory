@@ -1,0 +1,7 @@
+/scripts/cli.mjs text eol=lf
+/scripts/mentory text eol=lf
+/scripts/**/*.sh text eol=lf
+/public/vendor/openmaic-stage/** -text
+/public/vendor/openmaic-standalone/** -text
+/server/vendor/openmaic-director/** -text
+/.runtime/openmaic/lib/client.js -text

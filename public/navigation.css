@@ -1,0 +1,144 @@
+.sidebar {
+  background:var(--nav-bg);
+  color: var(--nav-text);
+  border-inline-end: 1px solid var(--nav-line);
+  padding: var(--space-16) var(--space-12) var(--space-12);
+}
+.sidebar-mast { display:flex; align-items:center; justify-content:space-between; gap:var(--space-8); margin-bottom:var(--space-16); }
+.sidebar .brand { min-width:0; padding:0 var(--space-8); gap:var(--space-8); }
+.sidebar .brand-mark {
+  width:33px; height:33px; border-radius:var(--radius-control);
+  background:var(--accent); color:white; border:1px solid transparent;
+  box-shadow:none;
+}
+.sidebar .brand-mark svg { width:24px; height:24px; }
+.sidebar .brand-name { display:grid; gap:var(--space-2); }
+.sidebar .brand-name b { color:var(--text); letter-spacing:-.025em; font:var(--font-semibold) var(--text-md)/28px var(--font-ui); }
+.sidebar .brand-name small { color:var(--nav-secondary); font:var(--font-regular) var(--text-xs)/18px var(--font-ui); letter-spacing:.01em; }
+#sidebar [aria-current="page"] {
+  color:var(--ink-primary); background:var(--nav-active); box-shadow:inset 2px 0 var(--accent);
+  font-weight:600;
+}
+#sidebar [aria-current="page"] strong { color:inherit; font-weight:600; }
+.sidebar .advisor-entry {
+  min-height:44px; padding:var(--space-4) var(--space-12) var(--space-4) var(--space-8); gap:var(--space-8); border-radius:var(--radius-control);
+  color:var(--nav-text); background:var(--surface);
+  border:1px solid var(--nav-line);
+}
+.advisor-entry .advisor-compass {
+  flex:none; width:28px; height:28px; padding:var(--space-2); border-radius:var(--radius-round);
+  stroke-width:1.65; color:var(--accent); background:var(--accent-soft);
+}
+.advisor-entry .advisor-open { width:16px; height:16px; flex:none; color:var(--accent); }
+.sidebar .advisor-entry:hover:not(.active) { background:var(--nav-hover); }
+.teacher-list .sidebar-section-label { margin:var(--space-16) var(--space-8) var(--space-4); color:var(--nav-secondary); }
+.sidebar #manage-courses { color:var(--nav-secondary); }
+.sidebar #manage-courses:hover,.sidebar .add-course:hover,.sidebar .workspace-nav button:hover { color:var(--nav-text); background:var(--nav-hover); }
+.sidebar .workspace-nav button.active:hover { color:var(--accent-ink); background:var(--nav-active); }
+.sidebar .add-course { min-height:36px; padding:var(--space-8); margin-top:var(--space-2); border-radius:var(--radius-control); }
+.sidebar .workspace-nav button { min-height:39px; padding:var(--space-8); gap:var(--space-8); }
+.sidebar .sidebar-rule { margin:var(--space-8); }
+.sidebar .profile-button { padding:var(--space-8) var(--space-4) var(--space-2); border-radius:0 0 var(--radius-control) var(--radius-control); }
+.sidebar .profile-button:hover { background:var(--nav-hover); }
+.sidebar .profile-icon { color:var(--accent-ink); background:var(--accent-soft); font:var(--font-medium) var(--text-sm)/20px var(--font-ui); }
+.sidebar .workspace-status { color:var(--nav-secondary); padding:var(--space-8) var(--space-8) var(--space-12); }
+.sidebar .status-dot { background:var(--success); }
+.sidebar .status-dot.offline, .sidebar .status-dot.needs-model { background:var(--warning); }
+.sidebar .sidebar-bottom { padding-top:var(--space-16); }
+
+/* Keep the well's geometry independent of overflow. Only the scroll affordance appears and disappears. */
+.course-scroll-frame,.course-scroll-frame[data-scrollable] {
+  --course-well:var(--bg-tray);
+  padding:var(--space-4);
+  background:var(--course-well); border:1px solid var(--border-subtle); border-radius:var(--radius-panel);
+}
+.course-space-empty { display:none; }
+#active-tutors:empty + .course-space-empty { display:block; margin:var(--space-4); color:var(--nav-secondary); font-size:var(--text-xs); line-height:18px; }
+.course-scroll-frame[data-scrollable] #active-tutors {
+  margin-inline-end:var(--space-12); scroll-padding-block:9px;
+}
+.course-scroll-frame[data-scrollable]:focus-within { border-color:var(--nav-secondary); }
+.course-scroll-frame::before,.course-scroll-frame::after { left:5px; right:20px; height:12px; }
+.course-scroll-frame::before { top:1px; }
+.course-scroll-frame::after { bottom:1px; }
+.course-scrollbar::before { background:color-mix(in srgb,var(--nav-text) 15%,var(--course-well)); }
+.course-scrollbar > span { background:var(--ink-muted); }
+.course-scrollbar:hover > span,.course-scrollbar:focus-visible > span { background:var(--nav-text); }
+.course-scrollbar:focus-visible { outline-color:var(--focus-ring); }
+.sidebar .space-toolbar { border:1px solid transparent; border-radius:var(--radius-control); background:transparent; }
+.sidebar .space-toolbar:has(.space-toggle:is(:hover,:focus-visible)) { background:var(--surface); }
+.sidebar .space-toggle {
+  min-height:39px; padding:var(--space-4) var(--space-2) var(--space-4) var(--space-8); gap:var(--space-8); border-radius:var(--radius-control);
+}
+.sidebar .space-toggle:is(:hover,:active),.sidebar .space-add:is(:hover,:active) { color:var(--accent-ink); }
+.sidebar .space-add:hover { background:var(--surface); }
+.sidebar .space-toggle:active,.sidebar .space-add:active { background:var(--nav-hover); }
+.sidebar .course-space:has(.member-row[aria-current="page"]) .space-toolbar { background:var(--surface); }
+.sidebar .course-space:has(.member-row[aria-current="page"]) .space-name { font-weight:var(--font-semibold); }
+.sidebar .space-toggle .course-avatar {
+  position:relative; width:13px; height:17px; border-radius:var(--radius-small);
+  color:var(--course-ink,var(--accent-ink));
+  background:color-mix(in srgb,currentColor 30%,var(--course-wash,var(--accent-soft)));
+  border:1px solid color-mix(in srgb,currentColor 42%,var(--course-wash,var(--accent-soft)));
+}
+.sidebar .space-toggle .course-avatar::before { content:""; position:absolute; inset:0 auto 0 2px; width:1px; background:currentColor; opacity:.6; }
+.sidebar .space-toggle .course-initials { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.sidebar .space-chevron { width:11px; height:11px; stroke-width:2.5; color:var(--nav-secondary); }
+.sidebar .space-add { color:var(--nav-secondary); margin-right:var(--space-2); }
+.sidebar .space-add:focus-visible { color:var(--accent-ink); background:var(--accent-soft); }
+.sidebar .space-members:not([hidden]) { margin-left:var(--space-12); padding-left:var(--space-8); border-color:#c5cedb; }
+.sidebar .member-row { gap:var(--space-4); }
+.sidebar .member-avatar { background:transparent; color:var(--nav-secondary); font:var(--font-medium) var(--text-xs)/18px var(--font-ui); }
+.sidebar .member-row.active .member-avatar { color:var(--ink-primary); background:transparent; }
+.sidebar .member-row.active .member-label small { color:var(--nav-secondary); }
+.sidebar button:focus-visible,.sidebar a:focus-visible { outline-color:var(--focus-ring); outline-offset:-2px; }
+#menu-toggle,#nav-dismiss { flex:none; border-radius:var(--radius-control); color:var(--text-secondary); }
+#menu-toggle:hover,#nav-dismiss:hover { color:var(--text); background:var(--surface-hover); }
+#menu-toggle .ui-glyph,#nav-dismiss .ui-glyph { width:19px; height:19px; }
+@media (min-width:761px) and (max-width:980px) {
+  .sidebar { padding-inline:var(--space-8); }
+  .sidebar .course-scroll-frame { padding-inline:var(--space-2); }
+  .sidebar .space-toggle { gap:var(--space-2); padding-left:var(--space-4); }
+  .sidebar .space-toggle .course-avatar { width:12px; }
+  .sidebar .space-add { width:25px; margin-right:var(--space-2); }
+}
+@media (max-width:760px) {
+  .sidebar { padding-inline:var(--space-12); box-shadow:8px 0 24px rgba(38, 52, 73, .188); }
+  .sidebar .brand { padding-inline:var(--space-4); }
+  #nav-dismiss { display:grid; }
+  .sidebar.open + #nav-scrim { background:rgb(35 61 89 / 15%); }
+}
+@media (max-height:620px) {
+  .sidebar { padding-block:var(--space-8); }
+  .sidebar-mast { margin-bottom:var(--space-4); }
+  .teacher-list .sidebar-section-label { margin-block:var(--space-4) var(--space-2); }
+  .sidebar .sidebar-bottom { padding-top:var(--space-4); }
+  .sidebar .sidebar-rule { margin-block:var(--space-2); }
+  .sidebar .workspace-nav button,.sidebar .advisor-entry { min-height:33px; padding-block:var(--space-4); }
+}
+@media (max-height:420px) {
+  .sidebar .brand-mark { width:25px; height:26px; }
+  .sidebar .brand-mark svg { width:19px; height:19px; }
+  .sidebar .brand-name b { font-size:var(--text-base); line-height:26px; }
+  .sidebar .brand-name small { display:none; }
+  .sidebar .profile-button,.sidebar .add-course { padding-block:var(--space-4); }
+}
+@media (max-height:420px) and (max-width:760px) {
+  .sidebar .workspace-nav { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-4); }
+  .sidebar .workspace-nav button { gap:var(--space-4); padding-inline:var(--space-4); }
+}
+@media (pointer:coarse) {
+  #menu-toggle,#nav-dismiss { min-width:44px; min-height:44px; }
+  .sidebar :is(.advisor-entry,.add-course,.workspace-nav button,.space-toggle,.space-add) { min-height:44px; }
+  .sidebar .space-add { width:44px; margin-right:0; }
+  .course-scroll-frame[data-scrollable] #active-tutors { margin-right:var(--space-16); }
+}
+@media (forced-colors:active) {
+  .course-scroll-frame,.sidebar .advisor-entry,.sidebar .space-toolbar { border-color:ButtonText; }
+  .sidebar [aria-current="page"] { outline:2px solid Highlight; outline-offset:-3px; }
+  .sidebar button:focus-visible { outline:2px dashed ButtonText; outline-offset:-2px; }
+  .course-scrollbar::before { background:Canvas; border:1px solid ButtonText; }
+  .course-scrollbar > span { background:ButtonText; }
+}
+
+.sidebar .profile-icon .ui-glyph { width:18px; height:18px; }

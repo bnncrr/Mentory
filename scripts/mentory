@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if ! command -v node >/dev/null 2>&1; then
+  printf '%s\n' '找不到 Node.js 24；请重新运行 ./scripts/install.sh。'
+  exit 1
+fi
+if ! node -e "const fs=require('node:fs');try{process.exit(JSON.parse(fs.readFileSync('.runtime/install-state.json','utf8')).state==='installed'?0:1)}catch{process.exit(1)}"; then
+  ./scripts/install.sh
+fi
+exec node scripts/launch.mjs "$@"

@@ -1,0 +1,257 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8">
+<style>
+ .mpw{font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif;color:#1f2937;padding:4px 6px 8px;box-sizing:border-box}
+ .mpw h3{margin:0 0 8px;font-size:16px}
+ .mpw .ctrl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:0 0 6px;font-size:13px}
+ .mpw .ctrl label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+ .mpw input[type=range]{width:170px;max-width:46vw}
+ .mpw output{font-variant-numeric:tabular-nums;font-weight:600;min-width:34px;display:inline-block}
+ .mpw .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:0 0 6px}
+ .mpw .legend span{white-space:nowrap}
+ .mpw .legend i{display:inline-block;width:20px;height:0;border-top-width:3px;border-top-style:solid;vertical-align:middle;margin-right:5px}
+ .mpw .panes{display:flex;flex-wrap:wrap;gap:12px}
+ .mpw .pane{flex:1 1 330px;min-width:260px;border:1px solid #e5e7eb;border-radius:8px;padding:4px 6px 6px;background:#fff;box-sizing:border-box}
+ .mpw .pane .cap{font-size:12px;color:#374151;margin:0 0 2px}
+ .mpw .pane .cap b{color:#111827}
+ .mpw svg{display:block;width:100%;height:auto;overflow:hidden}
+ .mpw .ro{display:flex;gap:20px;flex-wrap:wrap;margin-top:8px;font-size:13px;font-variant-numeric:tabular-nums}
+ .mpw .ro b{font-weight:600}
+ .mpw .note{margin:6px 0 0;font-size:11.5px;color:#6b7280;line-height:1.5}
+</style></head>
+<body><div class="mpw">
+ <h3>从增产到边际产量</h3>
+ <div class="ctrl">
+  <label>起点 <span class="lb">x<sub>A</sub></span><input id="xa" type="range" min="1" max="26" step="1" value="8"><output id="xaout">8</output></label>
+  <label>步长 <span class="lb">Δx</span><input id="dx" type="range" min="0.1" max="1" step="0.1" value="1"><output id="dxout">1.0</output></label>
+ </div>
+ <div class="legend">
+  <span><i style="border-color:#2563eb"></i>y = 2∛x</span>
+  <span><i style="border-color:#ea580c"></i>割线 AB</span>
+  <span><i style="border-color:#16a34a;border-top-style:dashed"></i>切线（A）</span>
+ </div>
+ <div class="panes">
+  <div class="pane"><p class="cap"><b>全景</b>　横轴 x₁ 0～29，纵轴 y 0～8</p>
+    <svg id="svgTop" viewBox="0 0 480 300" role="img" aria-label="整条生产曲线及 A、B 位置"></svg></div>
+  <div class="pane"><p class="cap"><b>局部放大</b>　横轴 Δx = x₁ − x<sub>A</sub>：−1～1.15，纵轴 <span id="zcap">Δy</span></p>
+    <svg id="svgZoom" viewBox="0 0 480 300" role="img" aria-label="以 A 为原点的局部放大视图"></svg></div>
+ </div>
+ <div class="ro">
+  <span>增产 <b id="rdy">—</b></span>
+  <span>割线斜率 <b id="rsl">—</b></span>
+  <span>切线斜率 <b id="rtan">—</b></span>
+ </div>
+ <p class="note">局部放大纵轴自适应：每一步按该起点的曲线、割线与切线，重新取纵轴范围（总量程约 <span id="znote">—</span>），随起点变化重标刻度与单位。</p>
+</div>
+<script>
+(function(){
+  "use strict";
+  var f  = function(x){ return 2*Math.cbrt(x); };
+  var df = function(x){ return 2/(3*Math.pow(x,2/3)); };
+  var NS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs, parent){
+    var e = document.createElementNS(NS, tag);
+    if (attrs) { for (var k in attrs) { e.setAttribute(k, attrs[k]); } }
+    if (parent) { parent.appendChild(e); }
+    return e;
+  }
+  function txt(parent, x, y, s, color, size, anchor){
+    var t = el("text", {x:x, y:y, "font-size": size || 11, fill: color || "#374151",
+      "text-anchor": anchor || "middle", "font-family":"system-ui,sans-serif"}, parent);
+    t.textContent = s;
+    return t;
+  }
+  function setPath(e, pts, L, Rm, Tp, B){
+    var d = "", pen = false;
+    for (var i = 0; i < pts.length; i++){
+      var p = pts[i];
+      var inside = p && p[0] >= L-0.5 && p[0] <= Rm+0.5 && p[1] >= Tp-0.5 && p[1] <= B+0.5;
+      if (inside){ d += (pen ? " L" : " M") + p[0].toFixed(2) + "," + p[1].toFixed(2); pen = true; }
+      else { pen = false; }
+    }
+    e.setAttribute("d", d);
+  }
+
+  // ---------- 全景 ----------
+  var top = document.getElementById("svgTop");
+  var T = { L: 46, R: 462, Tp: 12, B: 262, x0: 0, x1: 29, y0: 0, y1: 8 };
+  var TX = function(x){ return T.L + (x - T.x0) / (T.x1 - T.x0) * (T.R - T.L); };
+  var TY = function(y){ return T.B - (y - T.y0) / (T.y1 - T.y0) * (T.B - T.Tp); };
+  el("rect", {x:T.L, y:T.Tp, width:T.R-T.L, height:T.B-T.Tp, fill:"#fff"}, top);
+  [0,2,4,6,8].forEach(function(v){
+    el("line", {x1:TX(0), x2:TX(29), y1:TY(v), y2:TY(v), stroke:"#eef2f7", "stroke-width":1}, top);
+    txt(top, TX(0)-8, TY(v)+4, String(v), "#6b7280", 11, "end");
+  });
+  [0,5,10,15,20,25].forEach(function(v){
+    el("line", {x1:TX(v), x2:TX(v), y1:TY(0), y2:TY(8), stroke:"#eef2f7", "stroke-width":1}, top);
+    txt(top, TX(v), T.B+16, String(v), "#6b7280", 11);
+  });
+  el("line", {x1:TX(0), x2:TX(29), y1:TY(0), y2:TY(0), stroke:"#9ca3af"}, top);
+  el("line", {x1:TX(0), x2:TX(0), y1:TY(0), y2:TY(8), stroke:"#9ca3af"}, top);
+  txt(top, TX(14.5), 288, "投入 x₁　单位：个", "#374151", 11);
+  txt(top, 14, 140, "产量 y", "#374151", 11).setAttribute("transform","rotate(-90 14 140)");
+  var tClip = el("clipPath", {id:"clipTop"}, top);
+  el("rect", {x:T.L, y:T.Tp, width:T.R-T.L, height:T.B-T.Tp}, tClip);
+  var gTop = el("g", {"clip-path":"url(#clipTop)"}, top);
+  var path = "";
+  for (var i = 0; i <= 240; i++) {
+    var xx0 = T.x0 + (T.x1 - T.x0) * i / 240;
+    path += (i ? " L" : "M") + TX(xx0).toFixed(2) + "," + TY(f(xx0)).toFixed(2);
+  }
+  el("path", {d:path, fill:"none", stroke:"#2563eb", "stroke-width":2.4}, gTop);
+  var tSecTop = el("line", {stroke:"#ea580c", "stroke-width":2.4, "stroke-linecap":"round"}, gTop);
+  var tTanTop = el("line", {stroke:"#16a34a", "stroke-width":2, "stroke-dasharray":"6 4"}, gTop);
+  var tDyTop  = el("line", {stroke:"#f59e0b", "stroke-width":3, "stroke-linecap":"round"}, gTop);
+  var tA = el("circle", {r:6, fill:"#2563eb", stroke:"#fff", "stroke-width":2}, top);
+  var tB = el("circle", {r:6, fill:"#2563eb", stroke:"#fff", "stroke-width":2}, top);
+  var tAl = txt(top, 0, 0, "A", "#1d4ed8", 13);
+  var tBl = txt(top, 0, 0, "B", "#1d4ed8", 13);
+
+  // ---------- 局部放大（纵轴自适应） ----------
+  var zoom = document.getElementById("svgZoom");
+  var Zc = { L: 58, R: 462, Tp: 12, B: 262, x0: -1, x1: 1.15 };
+  var zTicks = [], zA = {y0:-0.2, y1:0.2};
+  var ZX = function(u){ return Zc.L + (u - Zc.x0) / (Zc.x1 - Zc.x0) * (Zc.R - Zc.L); };
+  var ZY = function(v){ return Zc.B - (v - zA.y0) / (zA.y1 - zA.y0) * (Zc.B - Zc.Tp); };
+  var zClip = el("clipPath", {id:"clipZoom"}, zoom);
+  el("rect", {x:Zc.L, y:Zc.Tp, width:Zc.R-Zc.L, height:Zc.B-Zc.Tp}, zClip);
+  var gzGrid = el("g", {}, zoom);
+  var gz = el("g", {"clip-path":"url(#clipZoom)"}, zoom);
+  el("rect", {x:Zc.L, y:Zc.Tp, width:Zc.R-Zc.L, height:Zc.B-Zc.Tp, fill:"#fff"}, zoom);
+  zoom.insertBefore(zoom.lastChild, gzGrid);
+  var zPath = el("path", {fill:"none", stroke:"#2563eb", "stroke-width":2.4}, gz);
+  var zSec  = el("line", {stroke:"#ea580c", "stroke-width":2.6}, gz);
+  var zTan  = el("line", {stroke:"#16a34a", "stroke-width":2, "stroke-dasharray":"6 4"}, gz);
+  var zDrop = el("line", {stroke:"#f59e0b", "stroke-width":2, "stroke-dasharray":"3 3"}, gz);
+  var zB = el("circle", {r:5.5, fill:"#ea580c", stroke:"#fff", "stroke-width":1.5}, zoom);
+  var zApt = el("circle", {r:4.5, fill:"#2563eb", stroke:"#fff", "stroke-width":1.5}, zoom);
+  var zBl = txt(zoom, 0, 0, "B'", "#c2410c", 12);
+  var zAl = txt(zoom, 0, 0, "A", "#1d4ed8", 12);
+  var zXAxis = null, zYAxis = null, zXlab = null, zYlab = null;
+  txt(zoom, (Zc.L+Zc.R)/2, 288, "相对 A 的位移 Δx（单位：个投入）", "#374151", 11);
+  txt(zoom, 14, 140, "相对 A 的增产 Δy（单位：产量）", "#374151", 11).setAttribute("transform","rotate(-90 14 140)");
+
+  function niceStep(span, target){
+    var raw = span / target;
+    var mag = Math.pow(10, Math.floor(Math.log(raw)/Math.LN10));
+    var n = raw / mag;
+    var m = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+    return m * mag;
+  }
+  function fmt(v, step){
+    var d = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
+    return v.toFixed(d);
+  }
+  function drawZoomGrid(){
+    while (gzGrid.firstChild) { gzGrid.removeChild(gzGrid.firstChild); }
+    el("rect", {x:Zc.L, y:Zc.Tp, width:Zc.R-Zc.L, height:Zc.B-Zc.Tp, fill:"#fff"}, gzGrid);
+    var step = niceStep(zA.y1 - zA.y0, 6);
+    var v = Math.ceil(zA.y0/step)*step;
+    for (; v <= zA.y1 + 1e-9; v += step){
+      var vv = Math.abs(v) < step/1e5 ? 0 : v;
+      el("line", {x1:Zc.L, x2:Zc.R, y1:ZY(vv), y2:ZY(vv), stroke: Math.abs(vv)<1e-12 ? "#cbd5e1" : "#eef2f7", "stroke-width":1}, gzGrid);
+      txt(gzGrid, Zc.L-8, ZY(vv)+4, fmt(vv, step), "#6b7280", 11, "end");
+    }
+    [-1,-0.5,0,0.5,1].forEach(function(u){
+      el("line", {x1:ZX(u), x2:ZX(u), y1:Zc.Tp, y2:Zc.B, stroke: u===0 ? "#cbd5e1" : "#eef2f7", "stroke-width":1}, gzGrid);
+      txt(gzGrid, ZX(u), Zc.B+16, u.toFixed(1).replace("-","−"), "#6b7280", 11);
+    });
+    el("rect", {x:Zc.L, y:Zc.Tp, width:Zc.R-Zc.L, height:Zc.B-Zc.Tp, fill:"none", stroke:"#d1d5db", "stroke-width":1}, gzGrid);
+  }
+  drawZoomGrid();
+
+  var $xa = document.getElementById("xa"), $dx = document.getElementById("dx");
+  var $xo = document.getElementById("xaout"), $do = document.getElementById("dxout");
+  var $rdy = document.getElementById("rdy"), $rsl = document.getElementById("rsl"), $rtan = document.getElementById("rtan");
+  var $cap = document.getElementById("zcap"), $note = document.getElementById("znote");
+
+  function render(){
+    var xa = parseInt($xa.value, 10);
+    var dx = Math.round(parseFloat($dx.value) * 10) / 10;
+    if (dx < 0.1) dx = 0.1;
+    var xb = xa + dx;
+    var ya = f(xa), yb = f(xb), dy = yb - ya;
+    var m = dy / dx, t = df(xa);
+    $xo.textContent = String(xa);
+    $do.textContent = dx.toFixed(1);
+
+    // 全景：切线段限制在纵轴有效范围内
+    var half = 4;
+    var xl = Math.max(0.05, xa - half), xr = Math.min(29, xb + half);
+    var yCapHi = 8.4, yCapLo = -0.4;
+    if (t > 0) {
+      xl = Math.max(xl, xa + (yCapLo - ya)/t);
+      xr = Math.min(xr, xa + (yCapHi - ya)/t);
+    }
+    tSecTop.setAttribute("x1", TX(xa)); tSecTop.setAttribute("y1", TY(ya));
+    tSecTop.setAttribute("x2", TX(xb)); tSecTop.setAttribute("y2", TY(yb));
+    tTanTop.setAttribute("x1", TX(xl)); tTanTop.setAttribute("y1", TY(ya + t*(xl-xa)));
+    tTanTop.setAttribute("x2", TX(xr)); tTanTop.setAttribute("y2", TY(ya + t*(xr-xa)));
+    tDyTop.setAttribute("x1", TX(xb)); tDyTop.setAttribute("y1", TY(ya));
+    tDyTop.setAttribute("x2", TX(xb)); tDyTop.setAttribute("y2", TY(yb));
+    tA.setAttribute("cx", TX(xa)); tA.setAttribute("cy", TY(ya));
+    tB.setAttribute("cx", TX(xb)); tB.setAttribute("cy", TY(yb));
+    tAl.setAttribute("x", TX(xa) - 11); tAl.setAttribute("y", TY(ya) - 10);
+    tBl.setAttribute("x", TX(xb) + 11); tBl.setAttribute("y", TY(yb) - 10);
+
+    // 局部放大：纵轴量程容纳曲线、割线、切线在 x 方向窗内的全部取值
+    var vmin = 0, vmax = 0;
+    for (var j = 0; j <= 60; j++){
+      var xu = xa + (j/60);
+      if (xu <= 0.02) continue;
+      var vv2 = f(xu) - ya;
+      if (vv2 < vmin) vmin = vv2;
+      if (vv2 > vmax) vmax = vv2;
+    }
+    [Zc.x0, Zc.x1].forEach(function(u){
+      var xu2 = xa + u;
+      if (xu2 <= 0.02) return;
+      var vc = f(xu2) - ya, vt = t*u;
+      vmin = Math.min(vmin, vc, vt); vmax = Math.max(vmax, vc, vt);
+    });
+    var span = vmax - vmin;
+    if (span < 1e-3) span = 1e-3;
+    var st = niceStep(span*1.12, 6);
+    var lo = Math.floor((vmin - 0.06*span)/st)*st;
+    var hi = Math.ceil((vmax + 0.06*span)/st)*st;
+    if (hi - lo < 3*st) { hi = lo + 3*st; }
+    zA.y0 = lo; zA.y1 = hi;
+    drawZoomGrid();
+
+    var pts = [];
+    for (var k = 0; k <= 200; k++){
+      var u = Zc.x0 + (Zc.x1 - Zc.x0) * k / 200;
+      var xk = xa + u;
+      if (xk <= 0.02) { pts.push(null); continue; }
+      pts.push([ZX(u), ZY(f(xk) - ya)]);
+    }
+    setPath(zPath, pts, Zc.L, Zc.R, Zc.Tp, Zc.B);
+    zSec.setAttribute("x1", ZX(0)); zSec.setAttribute("y1", ZY(0));
+    zSec.setAttribute("x2", ZX(dx)); zSec.setAttribute("y2", ZY(dy));
+    var ul = Zc.x0, ur = Zc.x1;
+    if (t > 0){
+      ul = Math.max(ul, (zA.y0 - 0.5*(zA.y1-zA.y0))/t);
+      ur = Math.min(ur, (zA.y1 + 0.5*(zA.y1-zA.y0))/t);
+    }
+    zTan.setAttribute("x1", ZX(ul)); zTan.setAttribute("y1", ZY(t*ul));
+    zTan.setAttribute("x2", ZX(ur)); zTan.setAttribute("y2", ZY(t*ur));
+    zDrop.setAttribute("x1", ZX(dx)); zDrop.setAttribute("y1", ZY(0));
+    zDrop.setAttribute("x2", ZX(dx)); zDrop.setAttribute("y2", ZY(dy));
+    zB.setAttribute("cx", ZX(dx)); zB.setAttribute("cy", ZY(dy));
+    zApt.setAttribute("cx", ZX(0)); zApt.setAttribute("cy", ZY(0));
+    zAl.setAttribute("x", ZX(0) + 9); zAl.setAttribute("y", ZY(0) - 7);
+    zBl.setAttribute("x", ZX(dx) + (dx > Zc.x1 - 0.22 ? -14 : 13));
+    zBl.setAttribute("y", ZY(dy) - 9);
+
+    $cap.textContent = "Δy " + fmt(zA.y0, st) + "～" + fmt(zA.y1, st) + "（自适应）";
+    $note.textContent = fmt(zA.y0, st) + "～" + fmt(zA.y1, st);
+    $rdy.textContent = dy.toFixed(4);
+    $rsl.textContent = m.toFixed(4);
+    $rtan.textContent = t.toFixed(4);
+  }
+  $xa.addEventListener("input", render);
+  $dx.addEventListener("input", render);
+  render();
+})();
+</script>
+</body></html>

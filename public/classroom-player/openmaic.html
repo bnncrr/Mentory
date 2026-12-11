@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频课堂播放器</title>
+
+<style>
+body { margin:0; background:#f7f7fb; color:#20273a; font-family:system-ui,sans-serif; }
+.player-fallback { width:min(calc(100% - 24px),38rem); box-sizing:border-box; margin:14px auto; padding:16px; border:1px solid #e2e4ec; border-radius:12px; background:#fff; }
+.player-fallback p { margin:4px 0 0; color:#5d6478; font-size:.875rem; }
+.player-placeholder { display:grid; gap:12%; align-content:center; aspect-ratio:16/9; max-height:38dvh; margin-bottom:12px; padding:8%; box-sizing:border-box; background:#eef0ff; border-radius:8px; }
+.player-placeholder i { width:68%; height:8px; border-radius:4px; background:#d4d9ef; }
+.player-placeholder i:nth-child(2) { width:50%; }
+.player-placeholder i:nth-child(3) { width:88%; height:3px; }
+.player-fallback[hidden],.player-seek[hidden] { display:none; }
+.player-audio-status,.player-completion { margin:0; padding:6px 12px; font-size:.875rem; }
+.player-audio-status { background:#fff4e8; color:#79411f; }
+.player-completion { background:#eef0ff; color:#20273a; }
+.player-seek { display:flex; align-items:center; gap:8px; padding:0 12px; background:#fff; color:#5d6478; font-size:.75rem; }
+.player-seek input { flex:1; min-width:0; min-height:36px; accent-color:#4f5bc9; }
+@media(pointer:coarse){ .player-seek input { min-height:44px; } }
+
+#openmaic-player .caption-bar {
+  position:static; align-items:center; flex:none; min-height:36px; max-height:min(24dvh,90px);
+  box-sizing:border-box; padding:3px 10px; background:#eef0ff; pointer-events:auto;
+}
+#openmaic-player .caption-text {
+  max-height:min(22dvh,84px); overflow:auto; overscroll-behavior:contain;
+  background:none; padding:4px 6px; border-radius:0; box-shadow:none; color:#20273a;
+}
+@media (min-width:540px) {
+  #openmaic-player .caption-bar { height:58px; }
+  #openmaic-player .caption-text { max-height:100%; font-size:14px; line-height:1.45; }
+}
+[data-dialogue-open] #openmaic-player :is(.caption-bar,[data-testid="captions-toggle"]) { display:none; }
+/* Keep chrome in the flex layout so the renderer fits the board within its actual bounds. */
+#openmaic-player > div > header { height:40px; padding-inline:10px; }
+#openmaic-player header > div:first-child { display:flex; align-items:baseline; gap:10px; }
+#openmaic-player header > div:first-child > div:first-child { font-size:15px; }
+#openmaic-player header [data-testid=scene-title] {
+  position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.offline-roster { position:relative; z-index:45; margin-inline-start:auto; font-size:13px; }
+.offline-roster summary { cursor:pointer; white-space:nowrap; padding:8px; }
+.offline-roster ul { position:absolute; inset-inline-end:0; top:100%; width:max-content; max-width:70vw;
+  margin:0; padding:8px 12px; list-style:none; border:1px solid #dce1ef; border-radius:8px; background:#fff; }
+.offline-roster li { padding-block:4px; overflow-wrap:anywhere; }
+#openmaic-player > div > footer { height:48px; padding-inline:8px; gap:8px; }
+#openmaic-player :is(header,footer) button { min-height:36px; min-width:36px; }
+#openmaic-player footer [data-testid=next] { background:#4f5bc9; }
+#openmaic-player footer [data-testid=next]:hover { background:#3e48ae; }
+#openmaic-player footer :has(> .player-seek) > div:first-child { display:none; }
+#openmaic-player footer .player-seek { flex:1; min-width:0; padding:0; font-size:0; gap:0; }
+#openmaic-player footer .player-seek input { margin:0; }
+#openmaic-player [data-scene-type=slide] > div:first-child { padding:6px; }
+[data-scroll-slide] #openmaic-player [data-scene-type=slide] {
+  container-type:inline-size; overflow:auto; overscroll-behavior:contain; scrollbar-gutter:stable;
+}
+[data-scroll-slide] #openmaic-player [data-scene-type=slide] > div:first-child {
+  bottom:auto; height:max(100%,calc((100cqi - 12px) * var(--scroll-slide-ratio) + 12px));
+}
+@media (max-width:420px) {
+  #openmaic-player > div > footer { gap:4px; }
+  #openmaic-player > div > footer :is([data-testid=previous],[data-testid=next]) { padding-inline:5px; }
+}
+@media (pointer:coarse) {
+  #openmaic-player :is(header,footer) button { min-height:44px; min-width:44px; }
+  #openmaic-player > div > header { height:48px; }
+  #openmaic-player > div > footer { height:52px; }
+}
+</style>
+<script defer src="/classroom-player/player.js" nonce="MENTORY_CLASSROOM_NONCE"></script>
+<script defer src="/classroom-player/openmaic-content.js"></script>
+<script defer src="/classroom-player/openmaic.js" nonce="MENTORY_CLASSROOM_NONCE"></script>
+</head>
+<body>
+<div id="openmaic-player"></div>
+<p id="openmaic-audio-status" class="player-audio-status" role="status" hidden>这段课堂语音未能播放。可点「继续」重试。</p>
+<p id="openmaic-completion" class="player-completion" role="status" hidden>视频课堂已播放完毕</p>
+<label class="player-seek" hidden>本句进度 <input id="classroom-seek" type="range" min="0" max="1" step="0.01" value="0" disabled></label>
+<section class="openmaic-fallback player-fallback" role="status">
+  <div class="player-placeholder" aria-hidden="true"><i></i><i></i><i></i></div>
+  <strong>视频课堂</strong><p id="openmaic-status">正在打开课堂…</p>
+</section>
+<script type="application/json" id="openmaic-classroom"></script>
+<script type="application/json" id="openmaic-media"></script>
+<script type="application/json" id="openmaic-player-config">
+{
+  "strings": {
+    "previous": "上一页",
+    "next": "下一页",
+    "scenes": "场景",
+    "fullscreen": "全屏",
+    "exitFullscreen": "退出全屏",
+    "emptyClassroom": "该课堂没有任何场景。",
+    "unsupportedScene": "这个场景暂时无法打开。",
+    "interactiveTitle": "互动场景",
+    "interactiveMoreBelow": "下方还有内容",
+    "videoUnavailable": "离线导出不包含视频",
+    "quizSubmit": "提交答案",
+    "quizRetry": "重新作答",
+    "quizScore": "得分",
+    "quizCorrect": "正确",
+    "quizIncorrect": "错误",
+    "quizCorrectAnswer": "正确答案",
+    "quizExplanation": "解析",
+    "quizReferenceAnswer": "参考答案",
+    "quizNoReferenceAnswer": "此题暂无参考答案。",
+    "quizAnswerPlaceholder": "输入你的答案...",
+    "quizMultipleHint": "可多选",
+    "pblScenario": "情境",
+    "pblGoal": "目标",
+    "pblYourRole": "你的角色",
+    "pblCharacters": "角色",
+    "pblLearningObjective": "学习目标",
+    "pblMilestones": "里程碑",
+    "pblOnlineOnly": "与 AI 智能体协作完成项目仅在在线课堂中可用。",
+    "pblContinueOnline": "在线继续此项目",
+    "play": "播放",
+    "pause": "暂停",
+    "playbackStart": "播放课堂",
+    "playbackContinue": "继续",
+    "captions": "字幕",
+    "discussionTitle": "讨论",
+    "discussionContinueOnline": "在在线课堂中参与讨论",
+    "discussionDismiss": "关闭",
+    "linkedFilesUnavailable": "部分课堂媒体暂时无法播放。",
+    "scriptRequired": "此课堂需要 JavaScript。请在已启用 JavaScript 的网页浏览器（如 Safari 或 Chrome）中打开此文件。",
+    "startFailed": "此课堂无法启动。请尝试用其他网页浏览器（如 Safari 或 Chrome）打开此文件。"
+  }
+}
+</script>
+</body>
+</html>

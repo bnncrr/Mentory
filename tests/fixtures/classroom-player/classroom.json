@@ -1,0 +1,1339 @@
+{
+  "formatVersion": 4,
+  "run": "2026-11-24T11-15-08-814Z",
+  "title": "加权平均为什么要除以权重之和",
+  "language": "zh-CN",
+  "model": "deepseek-chat",
+  "agents": [
+    {
+      "id": "teacher",
+      "role": "teacher",
+      "name": "林老师",
+      "persona": "用分组和等份推导，先提问再揭晓。",
+      "voice": "sid:0"
+    },
+    {
+      "id": "companion",
+      "role": "companion",
+      "name": "小许",
+      "persona": "说出有理由的猜测，并用自己的话检验规则。",
+      "voice": "sid:2"
+    }
+  ],
+  "outlines": [
+    {
+      "id": "scene_1",
+      "type": "slide",
+      "title": "先猜一猜：结果更靠近哪个数？",
+      "description": "呈现两组数 60 和 90，权重为 2:1，引导学生直觉猜测加权平均结果更靠近哪个数，但不揭晓答案。",
+      "keyPoints": [
+        "显示两组数：60 和 90",
+        "显示权重比：2:1",
+        "提问：加权平均结果更靠近 60 还是 90？",
+        "仅展示问题和已知数，不显示答案或计算过程"
+      ],
+      "teachingObjective": "激发学生对加权平均的直觉思考，为后续计算做铺垫。",
+      "estimatedDuration": 120,
+      "order": 1
+    },
+    {
+      "id": "scene_2",
+      "type": "slide",
+      "title": "权重当份数：2:1 的计算",
+      "description": "将权重 2:1 解释为两个 60 和一个 90，共三份，展示完整计算等式，得出加权平均 70。",
+      "keyPoints": [
+        "权重 2:1 表示两个 60 和一个 90",
+        "合计：60×2 + 90×1 = 210",
+        "总份数：2 + 1 = 3",
+        "完整等式：(60×2 + 90×1) ÷ (2 + 1) = 70"
+      ],
+      "teachingObjective": "理解权重作为份数的含义，掌握加权平均的基本计算。",
+      "estimatedDuration": 150,
+      "order": 2
+    },
+    {
+      "id": "scene_3",
+      "type": "slide",
+      "title": "交换权重：1:2 的计算",
+      "description": "将权重从 2:1 交换为 1:2，展示计算过程，得出结果 80，并与上一页的 70 对比。",
+      "keyPoints": [
+        "权重 1:2 表示一个 60 和两个 90",
+        "合计：60×1 + 90×2 = 240",
+        "总份数：1 + 2 = 3",
+        "完整等式：(60×1 + 90×2) ÷ (1 + 2) = 80",
+        "对比上一页：结果从 70 变为 80"
+      ],
+      "teachingObjective": "通过交换权重观察结果变化，深化对权重影响的理解。",
+      "estimatedDuration": 150,
+      "order": 3
+    },
+    {
+      "id": "scene_4",
+      "type": "slide",
+      "title": "等权与通式：分母是总份数",
+      "description": "首次介绍等权 1:1 的结果 75，并与上一页 1:2 的 80 对比，展示加权平均通式，强调分母为总份数。",
+      "keyPoints": [
+        "等权 1:1 的计算：(60 + 90) ÷ 2 = 75",
+        "上一页 1:2 的结果为 80",
+        "通式：x̄ = (w₁x₁ + w₂x₂) / (w₁ + w₂)",
+        "强调分母是总份数，等权情形退化为普通平均"
+      ],
+      "teachingObjective": "掌握加权平均通式，理解分母为权重之和的意义，并联系普通平均。",
+      "estimatedDuration": 180,
+      "order": 4
+    }
+  ],
+  "scenes": [
+    {
+      "id": "slide-1",
+      "outlineId": "scene_1",
+      "stageId": "example-classroom",
+      "type": "slide",
+      "title": "先猜一猜：结果更靠近哪个数？",
+      "order": 0,
+      "content": {
+        "type": "slide",
+        "canvas": {
+          "id": "vIm-ozArz4DgORkFU_KPI",
+          "viewportSize": 1000,
+          "viewportRatio": 0.5625,
+          "theme": {
+            "backgroundColor": "#ffffff",
+            "themeColors": [
+              "#5b9bd5",
+              "#ed7d31",
+              "#a5a5a5",
+              "#ffc000",
+              "#4472c4"
+            ],
+            "fontColor": "#333333",
+            "fontName": "Microsoft YaHei",
+            "outline": {
+              "color": "#d14424",
+              "width": 2,
+              "style": "solid"
+            },
+            "shadow": {
+              "h": 0,
+              "v": 0,
+              "blur": 10,
+              "color": "#000000"
+            }
+          },
+          "elements": [
+            {
+              "id": "text_NZNOgKUs",
+              "type": "text",
+              "left": 65,
+              "top": 50,
+              "width": 870,
+              "height": 76,
+              "content": "<p style=\"font-size:40px;\"><strong>先猜一猜：结果更靠近哪个数？</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_sw3x_QZO",
+              "type": "shape",
+              "left": 65,
+              "top": 134,
+              "width": 870,
+              "height": 4,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#00685f",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "shape_vFzrGqNr",
+              "type": "shape",
+              "left": 65,
+              "top": 180,
+              "width": 400,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_1cuP3LIs",
+              "type": "text",
+              "left": 85,
+              "top": 196,
+              "width": 360,
+              "height": 49,
+              "content": "<p style=\"font-size:26px; text-align:center;\">第一组数</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "text_2xD4uPI5",
+              "type": "text",
+              "left": 85,
+              "top": 252,
+              "width": 360,
+              "height": 70,
+              "content": "<p style=\"font-size:44px; text-align:center;\"><strong>60</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "shape_Z2RZTO1t",
+              "type": "shape",
+              "left": 535,
+              "top": 180,
+              "width": 400,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_uALS9r7R",
+              "type": "text",
+              "left": 555,
+              "top": 196,
+              "width": 360,
+              "height": 49,
+              "content": "<p style=\"font-size:26px; text-align:center;\">第二组数</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "text_7Okgb6q1",
+              "type": "text",
+              "left": 555,
+              "top": 252,
+              "width": 360,
+              "height": 70,
+              "content": "<p style=\"font-size:44px; text-align:center;\"><strong>90</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "text_7le5_Oq0",
+              "type": "text",
+              "left": 65,
+              "top": 356,
+              "width": 870,
+              "height": 52,
+              "content": "<p style=\"font-size:28px; text-align:center;\">权重比：<strong>2 : 1</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_-VzSID2M",
+              "type": "shape",
+              "left": 65,
+              "top": 428,
+              "width": 870,
+              "height": 90,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#d9ece9",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_tlfYYxwK",
+              "type": "text",
+              "left": 85,
+              "top": 448,
+              "width": 830,
+              "height": 52,
+              "content": "<p style=\"font-size:28px; text-align:center;\">加权平均的结果，更靠近 <strong>60</strong> 还是 <strong>90</strong>？</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            }
+          ],
+          "background": {
+            "type": "solid",
+            "color": "#eef5f6"
+          }
+        }
+      },
+      "actions": [
+        {
+          "id": "action_qgVbDTjm",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "同学们好，欢迎来到今天的课堂。我们先不急着算，先来猜一猜。",
+          "audioId": "speech-01",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action__XRgSNJz",
+          "type": "spotlight",
+          "elementId": "text_1cuP3LIs"
+        },
+        {
+          "id": "action_vrnCjABE",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "屏幕上第一组数是六十，第二组数是九十，两组数摆在这里。",
+          "audioId": "speech-02",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_3W1kmR1C",
+          "type": "spotlight",
+          "elementId": "text_7le5_Oq0"
+        },
+        {
+          "id": "action_orI5U5CY",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "它们的权重比是二比一，也就是说第一组占的份数更多一些。",
+          "audioId": "speech-03",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_SmX4Jvq1",
+          "type": "spotlight",
+          "elementId": "text_tlfYYxwK"
+        },
+        {
+          "id": "action_ZpLfdYPo",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "那么加权平均的结果，会更靠近六十，还是更靠近九十呢？先凭直觉想一想。",
+          "audioId": "speech-04",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_x2OI-WIH",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "我猜更靠近六十，因为第一组的权重更大，它应该把结果往自己这边拉。",
+          "audioId": "speech-05",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_mfv69ZOY",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "这个猜测有道理，先记在心里。下一页我们用份数的方法来验证它。",
+          "audioId": "speech-06",
+          "voice": "sid:0"
+        }
+      ],
+      "createdAt": 1795518913784,
+      "updatedAt": 1795518913784
+    },
+    {
+      "id": "slide-2",
+      "outlineId": "scene_2",
+      "stageId": "example-classroom",
+      "type": "slide",
+      "title": "权重当份数：2:1 的计算",
+      "order": 1,
+      "content": {
+        "type": "slide",
+        "canvas": {
+          "id": "JcTBDW-3NWBBWLLrOw-wI",
+          "viewportSize": 1000,
+          "viewportRatio": 0.5625,
+          "theme": {
+            "backgroundColor": "#ffffff",
+            "themeColors": [
+              "#5b9bd5",
+              "#ed7d31",
+              "#a5a5a5",
+              "#ffc000",
+              "#4472c4"
+            ],
+            "fontColor": "#333333",
+            "fontName": "Microsoft YaHei",
+            "outline": {
+              "color": "#d14424",
+              "width": 2,
+              "style": "solid"
+            },
+            "shadow": {
+              "h": 0,
+              "v": 0,
+              "blur": 10,
+              "color": "#000000"
+            }
+          },
+          "elements": [
+            {
+              "id": "text_gr1M9xlH",
+              "type": "text",
+              "left": 65,
+              "top": 50,
+              "width": 870,
+              "height": 76,
+              "content": "<p style=\"font-size: 40px;\"><strong>权重当份数：2:1 的计算</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_5HVO5IX3",
+              "type": "shape",
+              "left": 65,
+              "top": 132,
+              "width": 120,
+              "height": 5,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#00685f",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "shape_BCgXIeGF",
+              "type": "shape",
+              "left": 65,
+              "top": 165,
+              "width": 410,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_uj9bbeAL",
+              "type": "text",
+              "left": 85,
+              "top": 180,
+              "width": 370,
+              "height": 43,
+              "content": "<p style=\"font-size: 26px;\"><strong>权重 2 : 1</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "text_Yd-DZG7B",
+              "type": "text",
+              "left": 85,
+              "top": 232,
+              "width": 370,
+              "height": 70,
+              "content": "<p style=\"font-size: 26px;\">两个 60，一个 90</p><p style=\"font-size: 26px;\">共 3 份</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_33OI8Iva",
+              "type": "shape",
+              "left": 525,
+              "top": 165,
+              "width": 410,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_osUM_pP-",
+              "type": "text",
+              "left": 545,
+              "top": 180,
+              "width": 370,
+              "height": 43,
+              "content": "<p style=\"font-size: 26px;\"><strong>合计与份数</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "text_xQs97wyE",
+              "type": "text",
+              "left": 545,
+              "top": 232,
+              "width": 370,
+              "height": 70,
+              "content": "<p style=\"font-size: 26px;\">60×2 + 90×1 = 210</p><p style=\"font-size: 26px;\">2 + 1 = 3</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "text_iNCoXb0x",
+              "type": "text",
+              "left": 65,
+              "top": 345,
+              "width": 870,
+              "height": 43,
+              "content": "<p style=\"font-size: 26px;\"><strong>完整等式</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_4iWxjlAw",
+              "type": "shape",
+              "left": 65,
+              "top": 395,
+              "width": 870,
+              "height": 115,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "latex_ZXsaiFpf",
+              "type": "latex",
+              "left": 95,
+              "top": 415,
+              "width": 810,
+              "height": 75,
+              "latex": "\\frac{60 \\times 2 + 90 \\times 1}{2 + 1} = \\frac{210}{3} = 70",
+              "color": "#00685f",
+              "align": "center",
+              "html": "<span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\" style=\"height:2.0908em;vertical-align:-0.7693em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.3214em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">2</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">1</span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">60</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">2</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">90</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">1</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.7693em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:2.0074em;vertical-align:-0.686em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.3214em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">3</span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">210</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.686em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:0.6444em;\"></span><span class=\"mord\">70</span></span></span></span></span>",
+              "fixedRatio": true,
+              "rotate": 0
+            }
+          ],
+          "background": {
+            "type": "solid",
+            "color": "#eef5f6"
+          }
+        }
+      },
+      "actions": [
+        {
+          "id": "action_cOxqOSPy",
+          "type": "spotlight",
+          "elementId": "text_uj9bbeAL"
+        },
+        {
+          "id": "action_4XX1W1Lt",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "上一页我们猜过结果靠近哪个数，现在用份数的办法来验证。权重二比一，就当成两份和一个份。",
+          "audioId": "speech-07",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_MIP8T6Nr",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "我明白了，也就是两个六十和一个九十，一共三份，对吧？",
+          "audioId": "speech-08",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_78tSZNlQ",
+          "type": "spotlight",
+          "elementId": "text_Yd-DZG7B"
+        },
+        {
+          "id": "action_tHG-2VJJ",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "对，两个六十加一个九十，合计二百一十，份数就是二加一等于三。",
+          "audioId": "speech-09",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_j5yo-eiM",
+          "type": "spotlight",
+          "elementId": "latex_ZXsaiFpf"
+        },
+        {
+          "id": "action_-L1QQ_fj",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "那用二百一十除以三份，每份就是七十，正好落在两个数中间。",
+          "audioId": "speech-10",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_R1yBb29i",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "很好，这就是完整等式，加权平均等于七十。下一页我们把权重交换过来看看。",
+          "audioId": "speech-11",
+          "voice": "sid:0"
+        }
+      ],
+      "createdAt": 1795518918881,
+      "updatedAt": 1795518918881
+    },
+    {
+      "id": "slide-3",
+      "outlineId": "scene_3",
+      "stageId": "example-classroom",
+      "type": "slide",
+      "title": "交换权重：1:2 的计算",
+      "order": 2,
+      "content": {
+        "type": "slide",
+        "canvas": {
+          "id": "eJhrmkIWOOAU00vc7XUAZ",
+          "viewportSize": 1000,
+          "viewportRatio": 0.5625,
+          "theme": {
+            "backgroundColor": "#ffffff",
+            "themeColors": [
+              "#5b9bd5",
+              "#ed7d31",
+              "#a5a5a5",
+              "#ffc000",
+              "#4472c4"
+            ],
+            "fontColor": "#333333",
+            "fontName": "Microsoft YaHei",
+            "outline": {
+              "color": "#d14424",
+              "width": 2,
+              "style": "solid"
+            },
+            "shadow": {
+              "h": 0,
+              "v": 0,
+              "blur": 10,
+              "color": "#000000"
+            }
+          },
+          "elements": [
+            {
+              "id": "text_-z6CCwDa",
+              "type": "text",
+              "left": 65,
+              "top": 50,
+              "width": 870,
+              "height": 76,
+              "content": "<p style=\"font-size:40px;\"><strong>交换权重：1:2 的计算</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_-fzchrDu",
+              "type": "shape",
+              "left": 65,
+              "top": 132,
+              "width": 120,
+              "height": 5,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#00685f",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_89FYIme1",
+              "type": "text",
+              "left": 65,
+              "top": 160,
+              "width": 870,
+              "height": 52,
+              "content": "<p style=\"font-size:26px;\"><span style=\"color:#00685f;\"><strong>权重 1:2</strong></span> 表示：一个 60，两个 90</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "text_V1AnUO60",
+              "type": "text",
+              "left": 65,
+              "top": 222,
+              "width": 870,
+              "height": 52,
+              "content": "<p style=\"font-size:26px;\">合计：60×1 + 90×2 = 240</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "text_RKmC9KZn",
+              "type": "text",
+              "left": 65,
+              "top": 284,
+              "width": 870,
+              "height": 52,
+              "content": "<p style=\"font-size:26px;\">总份数：1 + 2 = 3</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_JOJ1MiNb",
+              "type": "shape",
+              "left": 65,
+              "top": 352,
+              "width": 870,
+              "height": 110,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "shape_qd1z_xQU",
+              "type": "shape",
+              "left": 65,
+              "top": 352,
+              "width": 6,
+              "height": 110,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#00685f",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "latex_38i4u0zm",
+              "type": "latex",
+              "left": 100,
+              "top": 368,
+              "width": 800,
+              "height": 78,
+              "latex": "\\frac{60 \\times 1 + 90 \\times 2}{1 + 2} = 80",
+              "color": "#00685f",
+              "align": "center",
+              "html": "<span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\" style=\"height:2.0908em;vertical-align:-0.7693em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.3214em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">1</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">2</span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">60</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">1</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">90</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">2</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.7693em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:0.6444em;\"></span><span class=\"mord\">80</span></span></span></span></span>",
+              "fixedRatio": true,
+              "rotate": 0
+            },
+            {
+              "id": "text_uPVoBpG3",
+              "type": "text",
+              "left": 65,
+              "top": 482,
+              "width": 870,
+              "height": 52,
+              "content": "<p style=\"font-size:26px;\">对比上一页：结果从 <strong>70</strong> 变为 <strong>80</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            }
+          ],
+          "background": {
+            "type": "solid",
+            "color": "#eef5f6"
+          }
+        }
+      },
+      "actions": [
+        {
+          "id": "action_yMPEw_bi",
+          "type": "spotlight",
+          "elementId": "text_-z6CCwDa"
+        },
+        {
+          "id": "action_CYwpnXvN",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "上一页权重是二比一，现在我们把权重交换过来，变成一比二，看看结果会怎么变。",
+          "audioId": "speech-12",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_HsD1q20-",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "我猜结果会往九十那边靠，因为九十的份数变多了。",
+          "audioId": "speech-13",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_M02JMPim",
+          "type": "spotlight",
+          "elementId": "text_89FYIme1"
+        },
+        {
+          "id": "action_3aFy8ss5",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "说得有道理。权重一比二，就表示一个六十和两个九十，份数正好反过来。",
+          "audioId": "speech-14",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_2hu_y_4o",
+          "type": "spotlight",
+          "elementId": "text_V1AnUO60"
+        },
+        {
+          "id": "action_zAi-I4ow",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "先算合计，六十乘一加上九十乘二，等于二百四十。",
+          "audioId": "speech-15",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_NGOF_F9a",
+          "type": "spotlight",
+          "elementId": "text_RKmC9KZn"
+        },
+        {
+          "id": "action_0kXFFEzm",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "总份数是一加二，还是三份，分母没有变。",
+          "audioId": "speech-16",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_uBB-X40A",
+          "type": "spotlight",
+          "elementId": "latex_38i4u0zm"
+        },
+        {
+          "id": "action_Z2OCruzb",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "所以完整等式是，六十乘一加九十乘二的和，除以一加二，等于八十。",
+          "audioId": "speech-17",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_lGH4k95A",
+          "type": "spotlight",
+          "elementId": "text_uPVoBpG3"
+        },
+        {
+          "id": "action_RKtMfG0S",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "果然从七十变成了八十，结果真的更靠近九十了。",
+          "audioId": "speech-18",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_vmvoIblO",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "没错，权重偏向谁，结果就往谁那边走。下一页我们看看权重相等时会怎样。",
+          "audioId": "speech-19",
+          "voice": "sid:0"
+        }
+      ],
+      "createdAt": 1795518923980,
+      "updatedAt": 1795518923980
+    },
+    {
+      "id": "slide-4",
+      "outlineId": "scene_4",
+      "stageId": "example-classroom",
+      "type": "slide",
+      "title": "等权与通式：分母是总份数",
+      "order": 3,
+      "content": {
+        "type": "slide",
+        "canvas": {
+          "id": "JfgLEDSbnVOyCfgUizXnp",
+          "viewportSize": 1000,
+          "viewportRatio": 0.5625,
+          "theme": {
+            "backgroundColor": "#ffffff",
+            "themeColors": [
+              "#5b9bd5",
+              "#ed7d31",
+              "#a5a5a5",
+              "#ffc000",
+              "#4472c4"
+            ],
+            "fontColor": "#333333",
+            "fontName": "Microsoft YaHei",
+            "outline": {
+              "color": "#d14424",
+              "width": 2,
+              "style": "solid"
+            },
+            "shadow": {
+              "h": 0,
+              "v": 0,
+              "blur": 10,
+              "color": "#000000"
+            }
+          },
+          "elements": [
+            {
+              "id": "text_km2trVXo",
+              "type": "text",
+              "left": 65,
+              "top": 50,
+              "width": 870,
+              "height": 76,
+              "content": "<p style=\"font-size:40px;\"><strong>等权与通式：分母是总份数</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            },
+            {
+              "id": "shape_J3y_GQDv",
+              "type": "shape",
+              "left": 65,
+              "top": 132,
+              "width": 120,
+              "height": 5,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#00685f",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "shape_FRLTVzcz",
+              "type": "shape",
+              "left": 65,
+              "top": 165,
+              "width": 410,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_X-9tm_Be",
+              "type": "text",
+              "left": 85,
+              "top": 178,
+              "width": 370,
+              "height": 46,
+              "content": "<p style=\"font-size:26px;\"><strong>等权 1 : 1</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "latex_6BHlEeSM",
+              "type": "latex",
+              "left": 85,
+              "top": 232,
+              "width": 370,
+              "height": 70,
+              "latex": "\\frac{60 + 90}{2} = 75",
+              "color": "#142f45",
+              "align": "left",
+              "html": "<span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\" style=\"height:2.0074em;vertical-align:-0.686em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.3214em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">2</span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">60</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">90</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.686em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:0.6444em;\"></span><span class=\"mord\">75</span></span></span></span></span>",
+              "fixedRatio": true,
+              "rotate": 0
+            },
+            {
+              "id": "shape_axLwluVF",
+              "type": "shape",
+              "left": 525,
+              "top": 165,
+              "width": 410,
+              "height": 150,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#ffffff",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_DK9vgaRn",
+              "type": "text",
+              "left": 545,
+              "top": 178,
+              "width": 370,
+              "height": 46,
+              "content": "<p style=\"font-size:26px;\"><strong>加权 1 : 2</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "latex__5Wyj62l",
+              "type": "latex",
+              "left": 545,
+              "top": 232,
+              "width": 370,
+              "height": 70,
+              "latex": "\\frac{1 \\times 60 + 2 \\times 90}{1 + 2} = 80",
+              "color": "#142f45",
+              "align": "left",
+              "html": "<span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\" style=\"height:2.0908em;vertical-align:-0.7693em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.3214em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">1</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">2</span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\">1</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">60</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">2</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">×</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\">90</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.7693em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:0.6444em;\"></span><span class=\"mord\">80</span></span></span></span></span>",
+              "fixedRatio": true,
+              "rotate": 0
+            },
+            {
+              "id": "shape_mqh0KByL",
+              "type": "shape",
+              "left": 65,
+              "top": 345,
+              "width": 870,
+              "height": 110,
+              "path": "M 0 0 L 1 0 L 1 1 L 0 1 Z",
+              "viewBox": [
+                1,
+                1
+              ],
+              "fill": "#dceceb",
+              "fixedRatio": false,
+              "rotate": 0
+            },
+            {
+              "id": "text_A9L53qBa",
+              "type": "text",
+              "left": 85,
+              "top": 358,
+              "width": 830,
+              "height": 46,
+              "content": "<p style=\"font-size:26px;\"><strong>加权平均通式</strong></p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#00685f",
+              "rotate": 0
+            },
+            {
+              "id": "latex_ghOUHFoK",
+              "type": "latex",
+              "left": 85,
+              "top": 404,
+              "width": 830,
+              "height": 44,
+              "latex": "\\bar{x} = \\frac{w_1 x_1 + w_2 x_2}{w_1 + w_2}",
+              "color": "#142f45",
+              "align": "left",
+              "html": "<span class=\"katex-display\"><span class=\"katex\"><span class=\"katex-html\" aria-hidden=\"true\"><span class=\"base\"><span class=\"strut\" style=\"height:0.5678em;\"></span><span class=\"mord accent\"><span class=\"vlist-t\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.5678em;\"><span style=\"top:-3em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord mathnormal\">x</span></span><span style=\"top:-3em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"accent-body\" style=\"left:-0.2222em;\"><span class=\"mord\">ˉ</span></span></span></span></span></span></span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span><span class=\"mrel\">=</span><span class=\"mspace\" style=\"margin-right:0.2778em;\"></span></span><span class=\"base\"><span class=\"strut\" style=\"height:2.0963em;vertical-align:-0.836em;\"></span><span class=\"mord\"><span class=\"mopen nulldelimiter\"></span><span class=\"mfrac\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:1.2603em;\"><span style=\"top:-2.314em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\"><span class=\"mord mathnormal\" style=\"margin-right:0.02691em;\">w</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">1</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\" style=\"margin-right:0.02691em;\">w</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">2</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span></span></span><span style=\"top:-3.23em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"frac-line\" style=\"border-bottom-width:0.04em;\"></span></span><span style=\"top:-3.677em;\"><span class=\"pstrut\" style=\"height:3em;\"></span><span class=\"mord\"><span class=\"mord\"><span class=\"mord mathnormal\" style=\"margin-right:0.02691em;\">w</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">1</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span><span class=\"mord\"><span class=\"mord mathnormal\">x</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:0em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">1</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mbin\">+</span><span class=\"mspace\" style=\"margin-right:0.2222em;\"></span><span class=\"mord\"><span class=\"mord mathnormal\" style=\"margin-right:0.02691em;\">w</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">2</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span><span class=\"mord\"><span class=\"mord mathnormal\">x</span><span class=\"msupsub\"><span class=\"vlist-t vlist-t2\"><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.3011em;\"><span style=\"top:-2.55em;margin-left:0em;margin-right:0.05em;\"><span class=\"pstrut\" style=\"height:2.7em;\"></span><span class=\"sizing reset-size6 size3 mtight\"><span class=\"mord mtight\">2</span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.15em;\"><span></span></span></span></span></span></span></span></span></span><span class=\"vlist-s\">​</span></span><span class=\"vlist-r\"><span class=\"vlist\" style=\"height:0.836em;\"><span></span></span></span></span></span><span class=\"mclose nulldelimiter\"></span></span></span></span></span></span>",
+              "fixedRatio": true,
+              "rotate": 0
+            },
+            {
+              "id": "text_m-tDCgLx",
+              "type": "text",
+              "left": 65,
+              "top": 475,
+              "width": 870,
+              "height": 46,
+              "content": "<p style=\"font-size:26px;\">分母 = 总份数；等权时退化为普通平均</p>",
+              "defaultFontName": "Microsoft YaHei",
+              "defaultColor": "#142f45",
+              "rotate": 0
+            }
+          ],
+          "background": {
+            "type": "solid",
+            "color": "#eef5f6"
+          }
+        }
+      },
+      "actions": [
+        {
+          "id": "action_HxMhVkZb",
+          "type": "spotlight",
+          "elementId": "text_X-9tm_Be"
+        },
+        {
+          "id": "action_Wt7SwZ1k",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "现在把权重调成相等，也就是一比一，看看结果会落在哪里。",
+          "audioId": "speech-20",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_fI6mmzPz",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "两边份数一样多，我猜结果正好在六十和九十的正中间。",
+          "audioId": "speech-21",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_v1bqekt2",
+          "type": "spotlight",
+          "elementId": "latex_6BHlEeSM"
+        },
+        {
+          "id": "action_3XZnDiLy",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "对，六十加九十得一百五十，再除以二，结果是七十五，正好居中。",
+          "audioId": "speech-22",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_MInwdIJH",
+          "type": "laser",
+          "elementId": "text_DK9vgaRn"
+        },
+        {
+          "id": "action_HDjrD_-R",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "对比上一页一比二得到的八十，你会发现权重偏向谁，结果就靠近谁。",
+          "audioId": "speech-23",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_Sil2YFTf",
+          "type": "spotlight",
+          "elementId": "latex_ghOUHFoK"
+        },
+        {
+          "id": "action_l3-1nIbA",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "把两种情况合起来看，通式就是各数值乘权重相加，再除以权重之和。",
+          "audioId": "speech-24",
+          "voice": "sid:0"
+        },
+        {
+          "id": "action_rbErJac6",
+          "type": "spotlight",
+          "elementId": "text_m-tDCgLx"
+        },
+        {
+          "id": "action_Dlxu37jR",
+          "type": "speech",
+          "agentId": "companion",
+          "text": "所以分母其实是总份数，权重相等时它就退化成普通的平均了。",
+          "audioId": "speech-25",
+          "voice": "sid:2"
+        },
+        {
+          "id": "action_-Mu9w4AO",
+          "type": "speech",
+          "agentId": "teacher",
+          "text": "记住分母永远是总份数，这就是加权平均的全部秘密，这节课就到这里。",
+          "audioId": "speech-26",
+          "voice": "sid:0"
+        }
+      ],
+      "createdAt": 1795518929768,
+      "updatedAt": 1795518929768
+    }
+  ],
+  "audio": {
+    "speech-01": {
+      "path": "audio-MbNYPQ/speech-01.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.0238125,
+      "voice": "sid:0"
+    },
+    "speech-02": {
+      "path": "audio-MbNYPQ/speech-02.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.326125,
+      "voice": "sid:0"
+    },
+    "speech-03": {
+      "path": "audio-MbNYPQ/speech-03.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.2204375,
+      "voice": "sid:0"
+    },
+    "speech-04": {
+      "path": "audio-MbNYPQ/speech-04.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 6.138625,
+      "voice": "sid:0"
+    },
+    "speech-05": {
+      "path": "audio-MbNYPQ/speech-05.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.06125,
+      "voice": "sid:2"
+    },
+    "speech-06": {
+      "path": "audio-MbNYPQ/speech-06.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.9743125,
+      "voice": "sid:0"
+    },
+    "speech-07": {
+      "path": "audio-MbNYPQ/speech-07.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 7.2338125,
+      "voice": "sid:0"
+    },
+    "speech-08": {
+      "path": "audio-MbNYPQ/speech-08.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.5583125,
+      "voice": "sid:2"
+    },
+    "speech-09": {
+      "path": "audio-MbNYPQ/speech-09.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.0885625,
+      "voice": "sid:0"
+    },
+    "speech-10": {
+      "path": "audio-MbNYPQ/speech-10.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.430625,
+      "voice": "sid:2"
+    },
+    "speech-11": {
+      "path": "audio-MbNYPQ/speech-11.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 6.3743125,
+      "voice": "sid:0"
+    },
+    "speech-12": {
+      "path": "audio-MbNYPQ/speech-12.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.864875,
+      "voice": "sid:0"
+    },
+    "speech-13": {
+      "path": "audio-MbNYPQ/speech-13.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 3.645125,
+      "voice": "sid:2"
+    },
+    "speech-14": {
+      "path": "audio-MbNYPQ/speech-14.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.678375,
+      "voice": "sid:0"
+    },
+    "speech-15": {
+      "path": "audio-MbNYPQ/speech-15.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.008875,
+      "voice": "sid:0"
+    },
+    "speech-16": {
+      "path": "audio-MbNYPQ/speech-16.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 3.264,
+      "voice": "sid:0"
+    },
+    "speech-17": {
+      "path": "audio-MbNYPQ/speech-17.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.3015625,
+      "voice": "sid:0"
+    },
+    "speech-18": {
+      "path": "audio-MbNYPQ/speech-18.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 3.784875,
+      "voice": "sid:2"
+    },
+    "speech-19": {
+      "path": "audio-MbNYPQ/speech-19.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 6.6710625,
+      "voice": "sid:0"
+    },
+    "speech-20": {
+      "path": "audio-MbNYPQ/speech-20.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.32825,
+      "voice": "sid:0"
+    },
+    "speech-21": {
+      "path": "audio-MbNYPQ/speech-21.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.160125,
+      "voice": "sid:2"
+    },
+    "speech-22": {
+      "path": "audio-MbNYPQ/speech-22.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.33475,
+      "voice": "sid:0"
+    },
+    "speech-23": {
+      "path": "audio-MbNYPQ/speech-23.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.465,
+      "voice": "sid:0"
+    },
+    "speech-24": {
+      "path": "audio-MbNYPQ/speech-24.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.7545625,
+      "voice": "sid:0"
+    },
+    "speech-25": {
+      "path": "audio-MbNYPQ/speech-25.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 4.7089375,
+      "voice": "sid:2"
+    },
+    "speech-26": {
+      "path": "audio-MbNYPQ/speech-26.wav",
+      "mimeType": "audio/wav",
+      "durationSeconds": 5.334125,
+      "voice": "sid:0"
+    }
+  },
+  "tts": {
+    "engine": "sherpa-onnx-node",
+    "model": "sherpa-onnx-vits-zh-ll",
+    "provider": "cpu"
+  },
+  "courseId": "example-course",
+  "classroomId": "example-classroom",
+  "stage": {
+    "id": "example-classroom",
+    "name": "加权平均为什么要除以权重之和",
+    "language": "zh-CN",
+    "agentIds": [
+      "teacher",
+      "companion"
+    ],
+    "createdAt": 0,
+    "updatedAt": 0
+  }
+}

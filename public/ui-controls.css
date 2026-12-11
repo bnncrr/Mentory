@@ -1,0 +1,460 @@
+/*
+ * Mentory control grammar.
+ *
+ * Role       | Contract
+ * primary    | One visible submit or next action per data-control-region.
+ * secondary  | Reversible commands alongside the primary action.
+ * quiet      | Inline, infrequent actions.
+ * danger     | Irreversible actions.
+ * field      | Visible label and a sized input, select or textarea.
+ * tab        | Switch a view within a page. Use aria-pressed or aria-selected.
+ * row        | Open a named item in a list or directory.
+ * menu       | Disclosure with a panel of commands.
+ * icon       | Icon-only command with an accessible name.
+ * state      | Empty, error or loading. Title, explanation and one next action when available.
+ *
+ * Hidden roles do not participate in layout. Single-line controls use 36px
+ * with a fine pointer and 44px with a coarse pointer. Rows and multiline
+ * fields can grow. Use 4/8/12px radii and at least 12px for visible labels.
+ * The sidebar owns aria-current="page".
+ */
+
+:root { --ui-control-height: 36px; }
+@media (pointer: coarse) { :root { --ui-control-height: 44px; } }
+
+.ui-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--ui-control-height);
+  padding: 0 var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--text);
+  font: var(--font-medium) var(--text-sm)/20px var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+}
+:is(.ui-control, .ui-field, .ui-input, .ui-select, .ui-textarea, .ui-tab, .ui-row,
+    .ui-menu, .ui-menu > summary, .ui-menu-panel, .ui-menu-item, .ui-icon, .ui-state)[hidden] { display: none !important; }
+.ui-control:hover:not(:disabled) {
+  border-color: var(--sky-line);
+  background: var(--surface-subtle);
+  color: var(--text);
+  text-decoration: none;
+}
+.ui-control:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.ui-control:disabled {
+  cursor: not-allowed;
+  opacity: .48;
+}
+.ui-control--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ink-on-accent);
+}
+.ui-control--primary:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--ink-on-accent);
+}
+.ui-control--primary.management-danger:hover:not(:disabled) {
+  border-color: var(--error);
+  background: color-mix(in srgb, var(--error) 85%, var(--ink-primary));
+}
+.ui-control--secondary {
+  background: var(--paper);
+  color: var(--text);
+}
+.ui-control--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--accent-ink);
+  padding-inline: var(--space-4);
+}
+.ui-control--quiet:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.ui-control--danger {
+  border-color: rgb(151 62 56 / 24%);
+  background: transparent;
+  color: var(--error);
+}
+.ui-control--danger:hover:not(:disabled) {
+  border-color: rgb(151 62 56 / 35%);
+  background: rgb(151 62 56 / 7%);
+  color: var(--error);
+}
+
+.ui-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--text-secondary);
+  font: var(--font-regular) var(--text-sm)/20px var(--font-ui);
+}
+.ui-select {
+  min-height: var(--ui-control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-32) 0 var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--text);
+  font: var(--font-medium) var(--text-sm)/20px var(--font-ui);
+}
+.ui-select:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Course-home layout only; paint comes from the shared role classes. */
+.course-home .course-home-actions {
+  align-items: center;
+  gap: var(--space-8);
+}
+.course-home .course-home-actions > .ui-field {
+  margin-left: auto;
+}
+
+/* Align the established button primitives with the same control grammar. */
+.primary-button,
+.secondary-button {
+  min-height: var(--ui-control-height);
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+.primary-button { border: 1px solid transparent; }
+.secondary-button { border: 1px solid var(--border); }
+
+/* A person row is a row, not a button with a card border. */
+.course-home .person-row {
+  min-height: var(--ui-control-height);
+  padding: var(--space-8) 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+}
+.course-home .person-row:hover { background: var(--accent-soft); }
+.course-home .person-row .row-open { color: var(--accent-ink); }
+
+@media (max-width: 760px) {
+  .course-hub-grid { grid-template-columns: minmax(0, 1fr); }
+  .course-hub-rail {
+    border-top: 1px solid var(--border);
+    padding-top: var(--space-16);
+  }
+  .course-home .course-home-actions > .ui-field {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-control { transition: none; }
+}
+
+/* Full role set: tabs, rows, menus, fields and icon buttons. */
+.ui-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  min-height: var(--ui-control-height);
+  padding: 0 var(--space-8);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--font-medium) var(--text-sm)/20px var(--font-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-tab:hover:not(:disabled) { color: var(--text); background: var(--surface-subtle); }
+.ui-tab[aria-pressed="true"],
+.ui-tab[aria-selected="true"],
+.ui-tab[aria-current="step"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent-ink);
+}
+.ui-tab:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ui-tab:disabled { opacity: .48; cursor: not-allowed; }
+
+.ui-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: var(--ui-control-height);
+  padding: var(--space-4) 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-row:hover { background: var(--surface-subtle); }
+.ui-row[aria-current="page"] { background: var(--bg-canvas); color: var(--ink-primary); box-shadow: inset 2px 0 var(--accent); font-weight: 600; }
+.ui-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.ui-menu { position: relative; }
+.ui-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--ui-control-height);
+  padding: 0 var(--space-8);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font: var(--font-medium) var(--text-sm)/20px var(--font-ui);
+  cursor: pointer;
+  list-style: none;
+}
+.ui-menu > summary::-webkit-details-marker { display: none; }
+.ui-menu > summary::marker { content: ""; }
+.ui-menu > summary:hover { background: var(--surface-subtle); color: var(--text); }
+.ui-menu > summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ui-menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 8;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 128px;
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  box-shadow: var(--shadow-menu);
+}
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: var(--ui-control-height);
+  padding: 0 var(--space-8);
+  border: 1px solid transparent;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text);
+  font: var(--font-medium) var(--text-sm)/20px var(--font-ui);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-menu-item:hover { background: var(--surface-subtle); }
+.ui-menu-item--danger { color: var(--error); }
+.ui-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.ui-field--block { display: grid; gap: var(--space-4); color: var(--text-secondary); font: var(--font-regular) var(--text-xs)/18px var(--font-ui); }
+.ui-input,
+.ui-textarea {
+  width: 100%;
+  min-height: var(--ui-control-height);
+  padding: var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--text);
+  font: var(--font-regular) var(--text-sm)/20px var(--font-ui);
+}
+.ui-textarea { min-height: 72px; resize: vertical; }
+.ui-input:focus-visible,
+.ui-textarea:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.ui-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-control-height);
+  height: var(--ui-control-height);
+  min-height: var(--ui-control-height);
+  flex: none;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.ui-icon:hover:not(:disabled) { background: var(--surface-subtle); color: var(--text); }
+.ui-icon:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.ui-icon:disabled { opacity: .48; cursor: not-allowed; }
+
+@media (forced-colors: active) {
+  .ui-tab[aria-pressed="true"],
+  .ui-tab[aria-selected="true"],
+  .ui-tab[aria-current="step"],
+  .ui-row[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+.ui-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-12) 0;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ui-state > :is(h2,h3,strong) { margin: 0; font: var(--font-semibold) var(--text-lg)/32px var(--font-ui); }
+.ui-state > p { margin: 0; color: var(--text-secondary); }
+.ui-state--error > :is(h2,h3,strong) { color: var(--error); }
+.ui-state--loading { color: var(--text-secondary); }
+
+/* Keep the existing layouts while letting the shared roles own their dimensions. */
+.plan-switch .ui-tab,
+.plan-header-actions .ui-control,
+.plan-filters .ui-select,
+.cal-jump-form :is(.ui-input,.ui-control),
+.lib-actions .ui-control,
+.lib-breadcrumb .ui-control,
+.video-menu.ui-menu > summary,
+#course-modes .ui-tab {
+  min-height: var(--ui-control-height);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  line-height: 20px;
+}
+.cal-paging .ui-control { min-height: var(--ui-control-height); border-radius: var(--radius-control); }
+.cal-jump-form :is(.ui-input,.ui-control) { height: var(--ui-control-height); }
+.outline-menu .ui-menu-item { border-radius: var(--radius-small); }
+.outline-add-form > button.ui-control--primary { color: #fff; }
+.lib-filter-field .ui-input { min-height: var(--ui-control-height); }
+.library .ui-icon.lib-more { width: var(--ui-control-height); height: var(--ui-control-height); }
+#course-modes .ui-tab[aria-pressed="true"] {
+  color: var(--ink-primary);
+  border-color: var(--border-subtle);
+  border-bottom-color: var(--accent);
+  background: var(--bg-canvas);
+  font-weight: var(--font-semibold);
+}
+#mobile-panes .ui-tab { border-bottom: 0; }
+
+.course-entry-options { display: grid; gap: var(--space-8); }
+.course-entry-options .course-entry-option {
+  display: grid;
+  justify-content: stretch;
+  justify-items: start;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  min-width: 0;
+  text-align: start;
+  white-space: normal;
+}
+.course-entry-option strong { font-size: var(--text-base); line-height: 26px; font-weight: var(--font-semibold); }
+.course-entry-option > span:last-child { color: var(--text-secondary); line-height: 26px; }
+.course-entry-option small { margin-inline-start: var(--space-4); color: var(--accent-ink); font-size: var(--text-xs); line-height: 18px; }
+.course-entry-options .ui-control--primary {
+  color: var(--accent-ink);
+  border-color: var(--sky-line);
+  background: var(--accent-soft);
+}
+.course-entry-options .course-entry-option:hover { border-color: var(--focus-ring); background: var(--sky-fill); color: var(--accent-ink); }
+.person-avatar .ui-glyph { inline-size: 18px; block-size: 18px; }
+
+#modal .modal-close { min-width: var(--ui-control-height); min-height: var(--ui-control-height); }
+#modal .field :is(input:not([type=checkbox], [type=radio], [type=range]),select) {
+  min-height: var(--ui-control-height);
+  padding-block: 0;
+}
+#modal .modal-actions { flex-wrap: wrap; }
+@media (max-width: 760px), (max-height: 620px) {
+  #modal .modal-body:has(.modal-actions) { padding-block: 0; }
+  #modal .modal-body:has(.modal-actions) .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-block: var(--space-12) var(--space-8);
+    background: var(--surface);
+  }
+  #modal .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: var(--space-16);
+    padding-block: var(--space-8) var(--space-12);
+    background: var(--surface);
+  }
+}
+@media (pointer: coarse) {
+  :is(.ui-input, .ui-select, .ui-textarea), .plan-filters .ui-select, .cal-jump-form .ui-input { font-size: var(--text-base); line-height: 26px; }
+}
+
+/* Shared workspace labels and metadata remain readable alongside the controls. */
+.sidebar :is(.brand-name small,.profile-button small,.workspace-status,.sidebar-section-label,.member-label small,.archived-caption), #manage-courses, .header-title p, .header-actions .text-button, .local-badge, .classroom-course, .message-top, .message-top time, .message-top .message-model, .message.system, .message-reference, .attachment-link, .composer-context, #composer-hint, .lecture-kicker, .sheet-label, .sheet-foot, .person-copy small, .lib-file-info small, .lib-meta, .lib-documents small, .lib-directory small, .reader-document-heading small, .reader-entry small, .task-meta, .cal-extra, .code-block figcaption:where(:not(.board-surface *)), .code-copy:where(:not(.board-surface *)), #modal .field small {
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+.board-saved, .board-pagebar .turn-label, #zoom-label, .board-footnote, .code-block figcaption:where(.board-surface *), .code-copy:where(.board-surface *) {
+  font-size: 12px;
+}
+
+/* Readability floor for the course rail; visual size stays compact. */
+.person-avatar { font-size: var(--text-xs); line-height: 18px; }
+.person-copy small { font-size: var(--text-xs); line-height: 18px; }
+.course-hub-rail .person-copy small,
+.course-hub-rail .person-row small { font-size: var(--text-xs); line-height: 18px; }
+
+.course-hub-rail small { font-size: var(--text-xs) !important; line-height: 18px; }
+.person-copy strong { font-size: var(--text-xs); line-height: 18px; }
+.handoff-label { font-size: var(--text-xs); line-height: 18px; }
+#mobile-panes button { border-radius: 8px; }
+
+/* Teaching surfaces share the field and icon dimensions of the main workspace. */
+#board-panel :is(#board-expand,.board-tool,#zoom-label,.reader-navigation button,.reader-navigation a,
+                 .reader-navigation input,.reader-tab button,.reader-directory-heading button,.video-menu summary) {
+  min-height:var(--ui-control-height);
+  font-size:13px;
+}
+#board-panel :is(#board-expand,.board-tool,#zoom-label,.reader-navigation button,.reader-tab button[data-reader-dismiss]) {
+  min-width:var(--ui-control-height); height:var(--ui-control-height);
+}
+#board-panel .board-toolbar { flex-wrap:wrap; gap:4px; }
+#board-panel .board-toolbar .toolbar-spacer { flex:1 0 0; }
+#board-panel .pen-colors { gap:1px; padding-inline:0; }
+#board-panel .pen-colors button {
+  display:grid; place-items:center; width:var(--ui-control-height); height:var(--ui-control-height);
+  background:transparent; opacity:1; border-radius:var(--radius-control);
+}
+#board-panel .pen-colors button::before {
+  content:''; position:absolute; width:14px; height:14px; background:var(--color); border-radius:50%;
+}
+#board-panel .pen-colors button.selected::after {
+  box-sizing:border-box; inset:auto; width:22px; height:22px; border:2px solid var(--color);
+}
+#board-panel .pen-colors button::before,
+#board-panel .pen-colors button.selected::after {
+  top:50%; left:50%; transform:translate(-50%,-50%); forced-color-adjust:none;
+}
+#board-panel .video-menu summary { display:flex; align-items:center; }
+#board-panel .reader-navigation a { display:inline-flex; align-items:center; }
+#board-panel .reader-sheet { min-height:0; }
+@container teaching (max-width:400px) {
+  #board-panel .board-toolbar { width:100%; gap:0; padding:4px; }
+  #board-panel .board-toolbar :is(.tool-divider,.toolbar-spacer) { display:none; }
+  #board-panel .board-toolbar :is(.tool-group,.board-zoom-tools,.pen-colors) { gap:0; }
+  #board-panel .board-zoom-tools { order:1; margin-inline-start:auto; }
+  #board-panel .board-toolbar > :is(.pen-colors,#undo-ink,#redo-ink,#clear-ink) { order:2; }
+}

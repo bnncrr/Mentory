@@ -1,0 +1,27 @@
+\input{intro}
+\begin{document}
+\sheet{中心极限定理（特征函数证明）与最大似然估计讲义}{概率统计}
+\section{定理与二阶余项}
+令 $X_i$ 独立同分布，均值 $\mu$，方差 $0<\sigma^2<\infty$，记 $Y_i=(X_i-\mu)/\sigma$。则 $Z_n=n^{-1/2}\sum_iY_i\Rightarrow\mathcal N(0,1)$。
+对每个实数 $z$，积分余项给出
+\[
+e^{iz}=1+iz-\tfrac12z^2+z^2r(z),\qquad
+r(z)=\int_0^1(1-s)(1-e^{isz})\,ds.
+\]
+$r(z)\to0$，且 $|r(z)|\le1$。以 $z=uY$ 代入，控制函数是 $Y^2$，故支配收敛推出 $\mathbf E[Y^2r(uY)]\to0$。这里无需三阶绝对矩。
+\section{小量乘上大数}
+\[
+\varphi_{Z_n}(t)=\varphi_Y(t/\sqrt n)^n=
+\left(1-\frac{t^2}{2n}+o(n^{-1})\right)^n.
+\]
+固定 $t$，令 $a_n=\varphi_Y(t/\sqrt n)-1$。在 1 邻域取解析对数分支。$n a_n\to-t^2/2$ 而 $n|a_n|^2\to0$，所以 $n\log(1+a_n)\to-t^2/2$。极限函数在原点连续，Lévy 连续性定理给出弱收敛。
+\newpage
+\section{MLE 的一致性是另一类极值问题}
+若 $X_i\sim\operatorname{Bernoulli}(p_0)$，$0<p_0<1$，则 $\hat p_n=\overline X_n$，由强大数定律几乎必然收敛到 $p_0$。在紧集 $[\epsilon,1-\epsilon]$ 内，对数似然均值 $L_n(p)$ 与其期望之差等于 $(\overline X_n-p_0)\log\frac{p}{1-p}$，因此是一致收敛。期望唯一最大点由 Bernoulli 的 KL 散度非负给出（假设 $p_0$ 落在区间内）。
+\section{讨论题}
+\begin{enumerate}
+\item $Y$ 的对称尾概率按 $x^{-5/2}$ 衰减时，余项证明哪一行不变？为什么不能借用 $\mathbf E|Y|^3$？
+\item 把 $o(n^{-1})$ 换成 $O(n^{-1})$，能构造怎样的异常极限？比较 $o(n^{-1/2})$。
+\item 点态大数定律为何不能直接推出一般参数族的最大点收敛？
+\end{enumerate}
+\end{document}

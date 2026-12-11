@@ -1,0 +1,21 @@
+// Archived subject-specific fixtures, used only by browser tests.
+import {teachingWidget} from '../../server/widgets.mjs';
+
+const escapeHtml=text=>String(text).replace(/[<>&"]/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[char]));
+function oldSimulationFixture(widget){const title=escapeHtml(widget.title||'供需与税负');return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><style>body{font:20px system-ui;color:var(--mindalong-ink,#202731);margin:0;padding:24px;background:var(--mindalong-paper,#ffffff)}h3{margin:0 0 12px}.formula{color:var(--mindalong-muted,#49596a);font-size:16px;line-height:1.8}label{display:flex;align-items:center;gap:12px;margin:17px 0}input{flex:1;accent-color:var(--mindalong-accent,#4f5bc9);min-width:100px;min-height:30px}output{font-variant-numeric:tabular-nums;min-width:40px}svg{display:block;width:100%;height:240px}p{line-height:1.7;margin-bottom:0}.result{padding:16px 0 0;border-top:1px solid #dfe3e4}.legend{font-size:15px;color:var(--mindalong-muted,#49596a);margin-bottom:10px}b{color:var(--mindalong-accent,#4f5bc9)}</style></head><body><h3>${title}</h3><div class="formula">线性市场：Qd = 100 − dP，Qs = sP。单位税 t = 买方价格 − 卖方价格。</div><label>单位税 t <input id="tax" type="range" min="0" max="30" step="1" value="20"><output id="tv">20</output></label><label>需求反应 d <input id="demand" type="range" min="0.2" max="3" step="0.1" value="1"><output id="dv">1.0</output></label><label>供给反应 s <input id="supply" type="range" min="0.2" max="3" step="0.1" value="1"><output id="sv">1.0</output></label><svg viewBox="0 0 540 240" aria-label="供需与税楔"><path d="M40 15V210H510" fill="none" stroke="#81978e" stroke-width="1.5"/><text x="12" y="20" fill="#557568">P</text><text x="513" y="229" fill="#557568">Q</text><path id="dc" stroke="#5689b8" stroke-width="3" fill="none"/><path id="sc" stroke="#bd8241" stroke-width="3" fill="none"/><path id="wedge" stroke="#6a9b71" stroke-width="6"/><path id="guide" stroke="#9bb097" stroke-width="1" stroke-dasharray="5 5" fill="none"/><text id="buyerLabel" fill="#5f91b5" font-size="16"/><text id="sellerLabel" fill="#b88c53" font-size="16"/></svg><div class="legend">蓝：需求　金：供给　绿：单位税形成的价格差</div><div class="result" id="result"></div><script>function update(){const d=+demand.value,s=+supply.value,t=+tax.value,p0=100/(d+s),pb=(100+s*t)/(d+s),ps=pb-t,q=Math.max(0,s*ps),maxP=Math.max(100/d,100/s,pb)*1.03;const px=q=>40+q*4.5,py=p=>210-p/maxP*185;dv.value=d.toFixed(1);sv.value=s.toFixed(1);tv.value=t.toFixed(0);dc.setAttribute('d','M'+px(0)+' '+py(100/d)+'L'+px(100)+' '+py(0));sc.setAttribute('d','M'+px(0)+' '+py(0)+'L'+px(100)+' '+py(100/s));wedge.setAttribute('d','M'+px(q)+' '+py(pb)+'L'+px(q)+' '+py(ps));guide.setAttribute('d','M40 '+py(pb)+'H'+px(q)+'V210M40 '+py(ps)+'H'+px(q));buyerLabel.setAttribute('x',px(q)+10);buyerLabel.setAttribute('y',py(pb)-5);buyerLabel.textContent='买方价 '+pb.toFixed(1);sellerLabel.setAttribute('x',px(q)+10);sellerLabel.setAttribute('y',py(ps)+16);sellerLabel.textContent='卖方价 '+ps.toFixed(1);result.innerHTML='买方税负份额：<b>'+Math.round(s/(d+s)*100)+'%</b>；卖方：<b>'+Math.round(d/(d+s)*100)+'%</b><p>税后交易量：'+q.toFixed(1)+'。保持其他条件不变，只改变一项，解释税负如何转移。</p>';window.MindAlong?.setState({tax:t,demand:d,supply:s});}tax.oninput=demand.oninput=supply.oninput=update;update();</script></body></html>`;}
+
+export function taxWidgetFixture() {
+  return {id:'authored-tax',type:'widget',title:'供需与税负',placedBy:'teacher',
+    widget:{kind:'html',html:oldSimulationFixture({}),state:{}}};
+}
+
+export function relationAndPlotFixtures() {
+  const cards=[
+    {kind:'plot',id:'mock-plot',title:'二次函数的形状',expression:'a*x^2',xRange:[-3,3],yRange:[-9,9],aRange:[-3,3]},
+    {kind:'relations',id:'mock-relations',title:'条件概率与事件的关系',
+      nodes:[{label:'条件事件 B',detail:'将样本空间限制到 B，且 P(B)>0。'},{label:'交集 A ∩ B',detail:'在 B 中同时满足事件 A 的部分。'},{label:'条件概率',detail:'用交集的概率除以条件事件的概率。'}],
+      links:[{from:'条件事件 B',to:'条件概率',label:'提供分母'},{from:'交集 A ∩ B',to:'条件概率',label:'提供分子'}]},
+    {kind:'steps',id:'mock-steps',title:'条件概率的三步',steps:['写出条件概率定义','确定联合概率与条件事件','代入并检验范围']},
+  ];
+  return cards.map(({id,title,...args})=>({id,title,placedBy:'teacher',type:'widget',widget:{...teachingWidget(args),title}}));
+}

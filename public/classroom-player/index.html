@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频课堂播放器</title>
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<link rel="stylesheet" href="/classroom-player/player.css">
+<script defer src="/vendor/katex/katex.min.js"></script>
+<script defer src="/classroom-player/player.js" nonce="MENTORY_CLASSROOM_NONCE"></script>
+</head>
+<body>
+<section class="player-fallback" role="status">
+  <div class="player-placeholder" aria-hidden="true"><i></i><i></i><i></i></div>
+  <strong>视频课堂</strong><p id="status">正在打开课堂…</p>
+</section>
+<main hidden>
+  <header><h1></h1><output id="page" aria-label="幻灯片进度"></output></header>
+  <section id="screen"><div id="slide"></div></section>
+  <div class="player-transport">
+    <div class="timeline"><input id="progress" type="range" min="0" value="0" step="0.01" aria-label="音频进度"><output id="time"></output></div>
+    <nav aria-label="课堂播放控制">
+      <button id="previous" type="button">上一页</button>
+      <button id="toggle" type="button">播放</button>
+      <button id="next" type="button">下一页</button>
+      <button id="replay" type="button">重播本页</button>
+    </nav>
+  </div>
+  <ul id="speakers" aria-label="课堂角色"></ul>
+  <p id="caption" aria-live="polite"></p>
+  <p id="error" role="alert" hidden></p>
+  <audio preload="none"></audio>
+</main>
+</body>
+</html>
