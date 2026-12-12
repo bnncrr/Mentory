@@ -1,11 +1,4 @@
-/*
- * Mentory UI upgrade layer.
- *
- * The brand is an ink-and-paper study desk, not a purple dashboard. The
- * logo's blue-violet family appears at four depths: structural ink, tinted
- * chrome, action signals, and one narrow active thread. Large surfaces stay
- * neutral so the course names, writing, and reading remain the subject.
- */
+/* Shared desktop and narrow-screen finishes. */
 
 :root {
   --font-ui: "Inter", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -14,20 +7,15 @@
 
 body { background: var(--canvas); }
 
-/* Chrome: a faint periwinkle paper, separated by hairlines rather than a dark rule. */
 .app-shell { background: var(--chrome-base); }
 .sidebar { background: var(--nav-bg); border-inline-end: 1px solid var(--nav-line); }
 .board-panel, #board-panel .tutor-reader { background: var(--canvas); }
-.message.user .message-content { background: var(--bg-tint); border-color: transparent; }
-@media (prefers-contrast: more), (forced-colors: active) {
-  .message.user .message-content { border-color: currentColor; }
-}
 .topbar { height: 68px; border-bottom-color: var(--border-subtle); }
 .chat-panel { border-inline-end-color: var(--border-subtle); }
 .header-title h1 { font-size: var(--text-md); line-height: 28px; letter-spacing: -.015em; }
 .header-title p { margin-top: var(--space-4); font-size: var(--text-xs); line-height: 18px; }
 .sidebar-mast { margin-bottom: var(--space-16); }
-.sidebar .brand { padding-bottom: var(--space-24); }
+.sidebar .brand { padding-bottom: var(--space-12); }
 .brand-logo { height: 44px; }
 .sidebar-section-label { margin: 0 var(--space-8) var(--space-8); font-size: var(--text-xs); line-height: 18px; font-weight: var(--font-medium); color: var(--text-muted); }
 #manage-courses { font-size: var(--text-xs); line-height: 18px; color: var(--text-muted); }
@@ -46,7 +34,7 @@ body { background: var(--canvas); }
 .course-scroll-frame,
 .course-scroll-frame[data-scrollable] {
   padding: var(--space-4);
-  background: linear-gradient(180deg, var(--bg-canvas), var(--course-well) 46%);
+  background: linear-gradient(180deg, var(--course-well), var(--bg-canvas));
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
   box-shadow: none;
@@ -59,7 +47,7 @@ body { background: var(--canvas); }
 .course-space-empty { font-size: var(--text-xs); line-height: 18px; }
 .course-space { margin: 0; }
 .sidebar .space-toolbar { border: 0; border-radius: var(--radius-control); background: transparent; }
-.sidebar .space-toggle { min-height: 35px; gap: var(--space-8); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); }
+.sidebar .space-toggle { min-height: 40px; gap: var(--space-8); padding: var(--space-4) var(--space-4) var(--space-4) var(--space-8); }
 .sidebar .space-name { font-size: var(--text-sm); line-height: 20px; font-weight: var(--font-medium); }
 .sidebar .space-chevron { width: 10px; height: 10px; }
 .sidebar .space-add { color: var(--text-muted); }
@@ -111,26 +99,13 @@ body { background: var(--canvas); }
 [data-accent="orchid"] { --course-ink: color-mix(in srgb, var(--course-ode) 82%, var(--bg-paper)); }
 [data-accent="indigo"] { --course-ink: var(--course-micro); }
 
-/* The advisor's course section is a shelf/index, not a 2x2 card wall. */
-.advisor-courses {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-.advisor-course {
-  display: flex;
-  align-items: center;
+.advisor-courses .advisor-course {
   gap: var(--space-12);
-  min-width: 0;
-  padding: var(--space-12) var(--space-2);
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  border-radius: 0;
+  padding: var(--space-12) var(--space-16);
+  background: var(--paper);
+  border-radius: var(--radius-control);
 }
-.advisor-course:last-child { border-bottom: 0; }
-.advisor-course:hover { background: var(--bg-tray); }
-.advisor-course:active { background: var(--bg-canvas); }
+.advisor-courses .advisor-course:is(:hover,:focus-visible) { background: var(--course-wash, var(--bg-tint)); }
 .advisor-course strong { font-size: var(--text-sm); line-height: 20px; font-weight: var(--font-semibold); }
 .advisor-course small { margin-top: var(--space-4); font-size: var(--text-xs); line-height: 18px; }
 .advisor-course > span:last-child {
@@ -141,7 +116,7 @@ body { background: var(--canvas); }
   color: var(--text-muted);
   font: var(--font-regular) var(--text-base)/26px var(--font-ui);
 }
-.advisor-course .course-avatar.course-spine { height: 19px !important; }
+.advisor-course .course-avatar.course-spine { height: 32px !important; }
 
 /* Composer: one writing surface, one primary action; secondary controls recede. */
 .composer-wrap {
@@ -156,16 +131,32 @@ body { background: var(--canvas); }
 .composer {
   padding: var(--space-8) var(--space-12);
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-paper);
   background: var(--paper);
 }
+.composer:not(:focus-within):has(textarea:enabled):hover { border-color: var(--ink-muted); }
+
+/* A saved conversation ends with a quiet reading footer. */
+:root[data-showcase] .composer {
+  border-color: transparent;
+  background: var(--surface-subtle);
+  box-shadow: none;
+}
+:root[data-showcase] .composer textarea:disabled {
+  min-height: 0;
+  height: 28px;
+  font-size: var(--text-sm);
+  text-align: center;
+}
+:root[data-showcase] .composer-tools { margin-top: 0; row-gap: 0; }
 .composer textarea {
   min-height: 42px;
   padding: var(--space-2) var(--space-2) 0;
   font-size: var(--text-base);
   line-height: 26px;
 }
-.composer textarea::placeholder { font-size: inherit; line-height: inherit; color: var(--text-muted); }
+.composer textarea::placeholder { font-size: inherit; line-height: inherit; color: var(--ink-muted); }
 .composer .icon-button:hover:enabled,
 .composer .icon-button:is([aria-expanded="true"], [aria-pressed="true"]) {
   background: var(--surface-subtle); color: var(--text);
@@ -260,7 +251,6 @@ body { background: var(--canvas); }
 @media (max-width: 760px) {
   .brand-logo { height: 34px; }
   .topbar { height: 62px; }
-  .advisor-course { padding: var(--space-12) var(--space-2); }
   .course-home h1 { font-size: var(--text-lg); line-height: 32px; }
   .course-hub-grid { gap: var(--space-24); }
   .composer-wrap { --composer-gutter: var(--space-12); padding: var(--space-4) var(--composer-gutter) max(var(--space-8), env(safe-area-inset-bottom)); }

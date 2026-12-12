@@ -172,7 +172,7 @@
   visibility:hidden; pointer-events:none;
 }
 .video-stage-bar .video-menu summary.ui-icon { display:flex; justify-content:center; width:auto; min-width:var(--ui-control-height); }
-.video-player { background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-panel); }
+.video-player { background:var(--paper); border:1px solid var(--border-subtle); border-radius:var(--radius-panel); box-shadow:var(--shadow-paper); }
 .classroom-dialogue {
   grid-area:3/1; min-width:0; align-self:start; overflow:hidden; color:var(--text);
   background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-panel); margin-top:var(--space-4);

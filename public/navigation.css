@@ -48,7 +48,7 @@
 
 /* Keep the well's geometry independent of overflow. Only the scroll affordance appears and disappears. */
 .course-scroll-frame,.course-scroll-frame[data-scrollable] {
-  --course-well:var(--bg-tray);
+  --course-well:var(--bg-paper);
   padding:var(--space-4);
   background:var(--course-well); border:1px solid var(--border-subtle); border-radius:var(--radius-panel);
 }

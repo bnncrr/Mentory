@@ -209,8 +209,8 @@
   text-decoration: none;
   cursor: pointer;
 }
-.ui-row:hover { background: var(--surface-subtle); }
-.ui-row[aria-current="page"] { background: var(--bg-canvas); color: var(--ink-primary); box-shadow: inset 2px 0 var(--accent); font-weight: 600; }
+.ui-row:hover { background: var(--surface-hover); }
+.ui-row[aria-current="page"] { background: var(--nav-active); color: var(--ink-primary); box-shadow: inset 2px 0 var(--accent); font-weight: 600; }
 .ui-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
 .ui-menu { position: relative; }
@@ -344,10 +344,10 @@
 .lib-filter-field .ui-input { min-height: var(--ui-control-height); }
 .library .ui-icon.lib-more { width: var(--ui-control-height); height: var(--ui-control-height); }
 #course-modes .ui-tab[aria-pressed="true"] {
-  color: var(--ink-primary);
-  border-color: var(--border-subtle);
+  color: var(--accent-hover);
+  border-color: transparent;
   border-bottom-color: var(--accent);
-  background: var(--bg-canvas);
+  background: var(--bg-tint);
   font-weight: var(--font-semibold);
 }
 #mobile-panes .ui-tab { border-bottom: 0; }
@@ -420,7 +420,7 @@
 .course-hub-rail small { font-size: var(--text-xs) !important; line-height: 18px; }
 .person-copy strong { font-size: var(--text-xs); line-height: 18px; }
 .handoff-label { font-size: var(--text-xs); line-height: 18px; }
-#mobile-panes button { border-radius: 8px; }
+#mobile-panes button { border-radius: var(--radius-control); }
 
 /* Teaching surfaces share the field and icon dimensions of the main workspace. */
 #board-panel :is(#board-expand,.board-tool,#zoom-label,.reader-navigation button,.reader-navigation a,

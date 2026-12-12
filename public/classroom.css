@@ -1,9 +1,10 @@
 /* White reading surfaces and a separate row for writing controls. */
 .chat-panel { background: var(--surface, #fff); }
 .message-top { gap: var(--space-8); color: var(--text-secondary); }
-.message-top > strong { color: var(--text); }
-.message-top time { color: var(--text-muted); }
-.message-avatar { flex: none; color: var(--text-secondary); background: var(--surface-subtle); }
+.message-top > strong { color: var(--text); font-weight: var(--font-semibold); }
+.message-top time { color: var(--ink-muted); }
+.message-content p { text-wrap: pretty; }
+.message-avatar { flex: none; color: var(--accent-hover); background: var(--bg-tint); }
 .message-avatar:has(.advisor-compass) { color: var(--accent-ink); background: var(--accent-soft); }
 .avatar-glyph { width: 18px; height: 18px; stroke-width: 1.8; }
 .classroom-mark > .avatar-glyph { width: 22px; height: 22px; }
@@ -93,9 +94,9 @@ body {
   max-width: 100%;
   margin-inline-start: auto;
   padding: var(--space-12) var(--space-16);
-  background: var(--surface-hover);
-  border: 1px solid var(--border-subtle);
-  border-radius: 13px 13px 4px 13px;
+  background: var(--bg-tint);
+  border: 1px solid transparent;
+  border-radius: var(--radius-panel) var(--radius-panel) var(--radius-small) var(--radius-panel);
   box-shadow: none;
 }
 .message.user .message-top { margin-bottom: var(--space-4); }
@@ -152,8 +153,8 @@ body {
 .past-reference a { color: var(--accent-ink); }
 .message.system.delegation-notice { border-color: var(--border); }
 .message-content .mindalong-math-display {
-  padding: var(--space-2);
-  margin: var(--space-8) 0;
+  padding: var(--space-4);
+  margin: var(--space-12) 0;
   background: transparent;
   scrollbar-width: thin;
 }
@@ -246,14 +247,14 @@ body {
 .board-top-actions .icon-button { color: var(--text-secondary); }
 .board-pagebar {
   color: var(--text);
-  background: var(--surface-subtle);
+  background: var(--paper);
   border: 1px solid var(--border-subtle);
   border-bottom: 0;
-  border-radius: 9px 9px 0 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 .board-pagebar select { min-height: 28px; max-width: calc(100% - 110px); padding-inline: 5px; border-radius: 5px; color: var(--text); }
 .board-pagebar select:enabled { cursor: pointer; }
-.board-pagebar select:enabled:hover { background: var(--surface); }
+.board-pagebar select:enabled:hover { background: var(--surface-hover); }
 .board-pagebar select:focus-visible { outline: 2px solid var(--focus-ring); }
 .board-pagebar .icon-button { color: var(--text-secondary); }
 .board-pagebar button:hover:enabled { background: var(--surface-hover); }
@@ -261,12 +262,13 @@ body {
 .board-pagebar .turn-label.teacher-turn { color: var(--accent-ink); background: var(--accent-soft); }
 .board-saved.save-warning::before { background: var(--warning); }
 .board-panel .board-toolbar {
+  box-shadow: var(--shadow-paper);
   align-self: center; width: fit-content; max-width: 100%;
   margin: 8px 0 0;
   padding: 6px 9px;
-  border-radius: 10px;
+  border-radius: var(--radius-panel);
 }
-.board-tool { border-radius: 7px; color: var(--text-secondary); }
+.board-tool { border-radius: var(--radius-control); color: var(--text-secondary); }
 .board-tool.active {
   color: var(--accent-ink);
   background: var(--sky-fill);
