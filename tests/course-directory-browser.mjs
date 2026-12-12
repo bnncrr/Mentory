@@ -69,6 +69,8 @@ try{
   const courseAction=closedRow.locator('[data-course-actions]');
   assert.equal(await courseAction.evaluate(el=>getComputedStyle(el).opacity),'1');
   await closedRow.locator('[data-space]').focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await closedRow.locator("[data-course-home]").evaluate(el=>el.matches(":focus-visible")));
   await page.keyboard.press('Tab');
   assert.ok(await courseAction.evaluate(el=>el.matches(':focus-visible')));
   await courseAction.click();

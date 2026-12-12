@@ -63,19 +63,17 @@ export function createCourseSpaces({element,filter,selectTeacher,openActions,ope
       const id=esc(course.id),name=esc(course.name),open=expanded.has(course.id);
       const people=members.get(course.id)||[];
       const homeActive=course.id===activeCourseId;
-      const home='<button type="button" class="teacher-button member-row course-home-row'+(homeActive?' active':'')+'" data-course-home="'+id+'" aria-current="'+(homeActive?'page':'false')+'" aria-label="'+name+'的课堂空间" title="打开'+name+'的课堂空间">'+
-        '<span class="member-avatar course-home-glyph" aria-hidden="true"><svg class="ui-glyph" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20H4zM9 20v-6h6v6"/></svg></span>'+
-        '<span class="member-label"><strong>课堂空间</strong></span></button>';
-      const children=home+people.map(person=>{
+      const children=people.map(person=>{
         const active=person.id===activeId;
         return '<button type="button" class="teacher-button member-row'+(active?' active':'')+'" data-teacher="'+esc(person.id)+'"'+memberAria(person,people)+' aria-current="'+(active?'page':'false')+'">'+
           memberAvatar(person)+memberLabel(person)+'</button>';
       }).join('');
       return '<div class="course-space" data-accent="'+esc(course.accent)+'"><div class="space-toolbar">'+
-        '<button type="button" class="space-toggle" data-space="'+id+'" aria-expanded="'+open+'" aria-controls="space-members-'+id+'" title="'+name+'">'+
-        '<svg class="space-chevron ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'+courseAvatar(course)+'<span class="space-name">'+name+'</span>'+(course.archived?courseStatusBadge:'')+'</button>'+
+        '<button type="button" class="space-toggle" data-space="'+id+'" aria-expanded="'+open+'" aria-controls="space-members-'+id+'" aria-label="展开或收起'+name+'" title="'+name+'">'+
+        '<svg class="space-chevron ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg>'+courseAvatar(course)+'</button>'+
+        '<button type="button" class="space-home'+(homeActive?' active':'')+'" data-course-home="'+id+'" aria-current="'+(homeActive?'page':'false')+'" title="打开'+name+'的课程主页"><span class="space-name">'+name+'</span>'+(course.archived?courseStatusBadge:'')+'</button>'+
         '<button type="button" class="space-add" data-course-actions="'+id+'" title="课程操作" aria-haspopup="dialog" aria-label="'+name+'的课程操作"><svg class="ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h1m6 0h1m6 0h1" stroke-width="3.5" stroke-linecap="round"/></svg></button>'+
-        '</div><div class="space-members" role="group" aria-label="'+name+'的课堂空间与老师" id="space-members-'+id+'"'+(open?'':' hidden')+'>'+children+'</div></div>';
+        '</div><div class="space-members" role="group" aria-label="'+name+'的老师与群聊" id="space-members-'+id+'"'+(open?'':' hidden')+'>'+children+'</div></div>';
     }).join('');
     element.parentElement.querySelector('.course-space-empty').textContent=
       filter.value==='archived'?'暂无已归档课程':filter.value==='all'?'暂无课程':'暂无在学课程';

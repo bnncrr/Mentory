@@ -317,3 +317,9 @@ body { background: var(--canvas); }
   .composer textarea { padding-inline:5px; font-size:15px; }
   .composer-tools { margin-top:6px; }
 }
+
+.sidebar .space-toolbar .space-toggle { flex: 0 0 32px; padding-inline: 4px; gap: 4px; justify-content: center; }
+.sidebar .space-home { display: flex; align-items: center; flex: 1; min-width: 0; align-self: stretch; text-align: start; color: inherit; }
+.sidebar .space-toolbar:has(.space-home.active) { background: var(--surface); color: var(--accent-ink); }
+.sidebar .space-home.active .space-name { font-weight: var(--font-semibold); }
+@media (pointer: coarse) { .sidebar .space-toolbar .space-toggle { flex-basis: 44px; } }
