@@ -67,9 +67,7 @@ export function buildHeatmapModel(state,nowDate=new Date()) {
   return {weeks,months:months.slice(-12),activeDays,streak,todayKey};
 }
 function heatmap(state,nowDate) {
-  if(!Object.keys(state.activity??{}).length)return '';
   const {weeks,months,activeDays,streak,todayKey}=buildHeatmapModel(state,nowDate);
-  if(!activeDays)return '';
   const days=weeks.flat(), selected=days.find(cell=>!cell.future&&cell.key===heatState.key);
   if(!selected)heatState.key='';
   const focusKey=selected?.key||todayKey;

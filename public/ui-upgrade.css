@@ -34,7 +34,7 @@ body { background: var(--canvas); }
 .course-scroll-frame,
 .course-scroll-frame[data-scrollable] {
   padding: var(--space-4);
-  background: linear-gradient(180deg, var(--course-well), var(--bg-canvas));
+  background: var(--course-well);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-panel);
   box-shadow: none;
@@ -100,6 +100,8 @@ body { background: var(--canvas); }
 [data-accent="indigo"] { --course-ink: var(--course-micro); }
 
 .advisor-courses .advisor-course {
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-paper);
   gap: var(--space-12);
   padding: var(--space-12) var(--space-16);
   background: var(--paper);
@@ -135,7 +137,8 @@ body { background: var(--canvas); }
   box-shadow: var(--shadow-paper);
   background: var(--paper);
 }
-.composer:not(:focus-within):has(textarea:enabled):hover { border-color: var(--ink-muted); }
+.composer:not(:focus-within):has(textarea:enabled):hover { border-color: var(--control-line); }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 
 /* A saved conversation ends with a quiet reading footer. */
 :root[data-showcase] .composer {
@@ -177,7 +180,7 @@ body { background: var(--canvas); }
   width: var(--composer-send-disc);
   height: var(--composer-send-disc);
   border-radius: var(--radius-round);
-  background: var(--accent);
+  background: var(--action-gradient);
 }
 .composer .send-button:hover:enabled::before { background: var(--accent-hover); }
 .composer .send-button:disabled::before { background: var(--surface-subtle); }
@@ -240,8 +243,9 @@ body { background: var(--canvas); }
 .video-stage-bar .video-menu summary { font-size: var(--text-xs); line-height: 18px; }
 
 /* Utility copy stays legible; the smallest labels should still be readable on a laptop. */
+.overview-head h2 { font-size: clamp(20px, 2vw, 24px); line-height: 36px; }
 .overview-head time { font-size: var(--text-xs); line-height: 18px; }
-.overview-wrap .section-top h3 { font-size: var(--text-md); line-height: 28px; }
+.activity-sheet h3, .overview-wrap .section-top h3 { font-size: 17px; line-height: 26px; }
 .overview-wrap .empty-line { font-size: var(--text-base); line-height: 26px; }
 .message-reference, .attachment-link { font-size: var(--text-xs); line-height: 18px; }
 .message.system { font-size: var(--text-xs); line-height: 18px; }

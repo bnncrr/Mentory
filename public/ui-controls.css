@@ -60,6 +60,7 @@
   background: var(--accent);
   color: var(--ink-on-accent);
 }
+.ui-control--primary[data-start-course]:enabled { background: var(--action-gradient); border-color: transparent; }
 .ui-control--primary:hover:not(:disabled) {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
@@ -85,13 +86,13 @@
   color: var(--accent-ink);
 }
 .ui-control--danger {
-  border-color: rgb(151 62 56 / 24%);
+  border-color: rgb(173 48 78 / 24%);
   background: transparent;
   color: var(--error);
 }
 .ui-control--danger:hover:not(:disabled) {
-  border-color: rgb(151 62 56 / 35%);
-  background: rgb(151 62 56 / 7%);
+  border-color: rgb(173 48 78 / 35%);
+  background: rgb(173 48 78 / 7%);
   color: var(--error);
 }
 
@@ -343,11 +344,11 @@
 .outline-add-form > button.ui-control--primary { color: #fff; }
 .lib-filter-field .ui-input { min-height: var(--ui-control-height); }
 .library .ui-icon.lib-more { width: var(--ui-control-height); height: var(--ui-control-height); }
+#advisor-modes .ui-tab[aria-pressed="true"],
 #course-modes .ui-tab[aria-pressed="true"] {
   color: var(--accent-hover);
   border-color: transparent;
-  border-bottom-color: var(--accent);
-  background: var(--bg-tint);
+  background: var(--brand-gradient) center bottom / 100% 3px no-repeat border-box;
   font-weight: var(--font-semibold);
 }
 #mobile-panes .ui-tab { border-bottom: 0; }

@@ -5,7 +5,7 @@
 .message-top time { color: var(--ink-muted); }
 .message-content p { text-wrap: pretty; }
 .message-avatar { flex: none; color: var(--accent-hover); background: var(--bg-tint); }
-.message-avatar:has(.advisor-compass) { color: var(--accent-ink); background: var(--accent-soft); }
+.message-avatar:has(.advisor-compass) { color: var(--accent); background: var(--accent-soft); }
 .avatar-glyph { width: 18px; height: 18px; stroke-width: 1.8; }
 .classroom-mark > .avatar-glyph { width: 22px; height: 22px; }
 .context-mark > .avatar-glyph, .message-resources .avatar-glyph, .delegation-notice strong > .avatar-glyph { width: 15px; height: 15px; }
@@ -96,7 +96,7 @@ body {
   padding: var(--space-12) var(--space-16);
   background: var(--bg-tint);
   border: 1px solid transparent;
-  border-radius: var(--radius-panel) var(--radius-panel) var(--radius-small) var(--radius-panel);
+  border-radius: 16px 16px var(--radius-small) 16px;
   box-shadow: none;
 }
 .message.user .message-top { margin-bottom: var(--space-4); }
@@ -270,12 +270,12 @@ body {
 }
 .board-tool { border-radius: var(--radius-control); color: var(--text-secondary); }
 .board-tool.active {
-  color: var(--accent-ink);
+  color: var(--accent-hover);
   background: var(--sky-fill);
   box-shadow: none;
 }
 .board-tool:disabled { color: var(--text-muted); }
-#pane-divider span { background: #aab5c5; border: 0; }
+#pane-divider span { background: var(--control-line); border: 0; }
 #pane-divider:is(:hover,:focus-visible) span, .resizing #pane-divider span { background: var(--accent); }
 
 @media (pointer: coarse) {

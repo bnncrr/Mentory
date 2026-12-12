@@ -16,7 +16,9 @@
 .sidebar .brand-name b { color:var(--text); letter-spacing:-.025em; font:var(--font-semibold) var(--text-md)/28px var(--font-ui); }
 .sidebar .brand-name small { color:var(--nav-secondary); font:var(--font-regular) var(--text-xs)/18px var(--font-ui); letter-spacing:.01em; }
 #sidebar [aria-current="page"] {
-  color:var(--ink-primary); background:var(--nav-active); box-shadow:inset 2px 0 var(--accent);
+  color:var(--accent-hover);
+  background:var(--nav-active) var(--brand-gradient) left center / 3px 60% no-repeat;
+  box-shadow:none;
   font-weight:600;
 }
 #sidebar [aria-current="page"] strong { color:inherit; font-weight:600; }
@@ -32,7 +34,7 @@
 .advisor-entry .advisor-open { width:16px; height:16px; flex:none; color:var(--accent); }
 .sidebar .advisor-entry:hover:not(.active) { background:var(--nav-hover); }
 .teacher-list .sidebar-section-label { margin:var(--space-16) var(--space-8) var(--space-4); color:var(--nav-secondary); }
-.sidebar #manage-courses { color:var(--nav-secondary); }
+.sidebar #manage-courses, .sidebar .add-course { color:var(--accent); }
 .sidebar #manage-courses:hover,.sidebar .add-course:hover,.sidebar .workspace-nav button:hover { color:var(--nav-text); background:var(--nav-hover); }
 .sidebar .workspace-nav button.active:hover { color:var(--accent-ink); background:var(--nav-active); }
 .sidebar .add-course { min-height:36px; padding:var(--space-8); margin-top:var(--space-2); border-radius:var(--radius-control); }
@@ -42,7 +44,7 @@
 .sidebar .profile-button:hover { background:var(--nav-hover); }
 .sidebar .profile-icon { color:var(--accent-ink); background:var(--accent-soft); font:var(--font-medium) var(--text-sm)/20px var(--font-ui); }
 .sidebar .workspace-status { color:var(--nav-secondary); padding:var(--space-8) var(--space-8) var(--space-12); }
-.sidebar .status-dot { background:var(--success); }
+.sidebar .status-dot { background:#168167; }
 .sidebar .status-dot.offline, .sidebar .status-dot.needs-model { background:var(--warning); }
 .sidebar .sidebar-bottom { padding-top:var(--space-16); }
 

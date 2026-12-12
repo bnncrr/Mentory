@@ -28,7 +28,10 @@ try{
   });
   await page.goto(base);
   await page.locator('[data-start-course]').waitFor();
-  assert.equal(await page.locator('.activity-sheet,.overview-agenda').count(),0);
+  assert.equal(await page.locator('.overview-wrap > section:first-of-type.activity-sheet').count(),1);
+  assert.equal(await page.locator('.heat-grid > *').count(),53*7);
+  assert.equal(await page.locator('.heat-cell:not([data-level="0"]),.overview-agenda').count(),0);
+  assert.equal(await page.locator('.activity-stat strong').textContent(),'0');
 
   const {course,teacher}=await app.store.createCourse({name:'入口验证'});
   const peer=await app.store.addCourseTeacher(course.id,{name:'第二位老师'});

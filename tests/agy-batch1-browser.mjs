@@ -85,18 +85,25 @@ try{
             const grid=node.querySelector('.heat-grid'), style=getComputedStyle(grid);
             return {
               width:node.clientWidth, scrollWidth:node.scrollWidth,
+              containerWidth:node.parentElement.querySelector('.activity-stat').getBoundingClientRect().width,
+              coarse:matchMedia('(pointer: coarse)').matches,
               pageWidth:document.documentElement.clientWidth, pageScrollWidth:document.documentElement.scrollWidth,
               columns:style.gridTemplateColumns.split(' '), rows:style.gridTemplateRows.split(' '),
               columnGap:parseFloat(style.columnGap), rowGap:parseFloat(style.rowGap),
             };
           });
-          const size=heat.width>=654?11:10, columnGap=heat.width>=549&&heat.width<654?1:2;
-          assert.deepEqual(heat.columns,Array(53).fill(size+'px'));
-          assert.deepEqual(heat.rows,Array(7).fill(size+'px'));
+          const large=heat.coarse||heat.containerWidth<430, columnGap=!large&&heat.containerWidth<654?1:2;
+          const size=large?24:Math.max(8,(heat.containerWidth-30-52*columnGap)/53);
+          assert.equal(heat.columns.length,53);
+          assert.equal(heat.rows.length,7);
+          assert.ok([...heat.columns,...heat.rows].every(value=>Math.abs(parseFloat(value)-size)<.05));
+          assert.equal(await page.locator('.heat-grid > *').count(),371);
+          assert.equal(await page.locator('.heat-future[aria-hidden=true]').count(),5);
           assert.equal(heat.columnGap,columnGap);
-          assert.equal(heat.rowGap,2);
+          assert.equal(heat.rowGap,columnGap);
           assert.equal(heat.pageScrollWidth,heat.pageWidth);
-          if(heat.width<53*size+52*columnGap+20)assert.ok(heat.scrollWidth>heat.width);
+          if(heat.width<53*size+52*columnGap+29)assert.ok(heat.scrollWidth>heat.width);
+          else assert.ok(heat.scrollWidth<=heat.width+1);
           await page.waitForFunction(()=>{const x=document.querySelector('.heat-scroll');return Math.abs(x.scrollWidth-x.clientWidth-x.scrollLeft)<=2;});
           assert.equal(await page.locator('.heat-months span').count(),12);
           assert.equal(await page.locator('.heat-legend [data-level]').count(),5);
@@ -104,6 +111,9 @@ try{
           await page.locator('[data-day="2026-12-01"]').click();
           assert.match(await page.locator('footer .heat-detail').textContent(),/12月1日 周二/);
           await shot('学习足迹');
+          await page.locator('[data-day="2026-12-01"]').press('ArrowLeft');
+          assert.equal(await page.locator('.heat-cell[aria-pressed=true]').getAttribute('data-day'),'2026-11-24');
+          assert.match(await page.locator('footer .heat-detail').textContent(),/这天没有学习记录/);
 
           if(!await model.isVisible())await page.locator('#mobile-chat').click();
           await model.click();

@@ -546,12 +546,15 @@ try {
   await rail.locator('.space-toggle').nth(8).waitFor();
   const well=await rail.evaluate(element=>{
     const rows=[...element.querySelectorAll('.space-toggle')].slice(0,2);
+    const surface=getComputedStyle(element.parentElement);
     return {visible:element.clientHeight,rows:rows.reduce((height,row)=>height+row.getBoundingClientRect().height,0),
       total:element.scrollHeight, frame:element.parentElement.getBoundingClientRect().height,scrollWidth:document.documentElement.scrollWidth,
-      ink:getComputedStyle(element.parentElement).backgroundImage};
+      image:surface.backgroundImage, paper:surface.backgroundColor, border:surface.borderTopColor};
   });
   assert.ok(well.visible>=well.rows && well.total>well.visible && well.frame>=94 && well.scrollWidth<=780,JSON.stringify(well));
-  assert.match(well.ink,/linear-gradient/);
+  assert.equal(well.image,'none');
+  assert.equal(well.paper,'rgb(255, 255, 255)');
+  assert.equal(well.border,'rgb(223, 228, 246)');
   await rail.evaluate(node=>node.scrollTop=node.scrollHeight);
   assert.ok(await rail.evaluate(node=>node.scrollTop>0),'矮屏在课架内部滚动');
   await screenshot(short,'sidebar-short',780);

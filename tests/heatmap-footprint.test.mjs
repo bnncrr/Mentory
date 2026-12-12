@@ -7,6 +7,18 @@ const day=(year,month,date)=>new Date(year,month-1,date,12);
 const scope={courses:[{id:'c',name:'验收课'}],teachers:[{id:'t',courseId:'c'}]};
 const at=(year,month,date)=>buildHeatmapModel(scope,day(year,month,date));
 
+test('班主任总览在近一年没有学习时仍显示可选的空网格，空日程继续隐藏',()=>{
+  const now=day(2026,12,1);
+  for(const activity of [undefined,{}, {'2026-12-01':{advisor:0}}, {'2024-01-01':{advisor:2}}]){
+    const html=advisorOverview({activity},now);
+    assert.match(html,/学习足迹[\s\S]*<strong>0<\/strong>[\s\S]*从今天开始记录你的学习足迹[\s\S]*课程空间/);
+    assert.doesNotMatch(html,/overview-agenda/);
+    assert.equal((html.match(/class="heat-cell"[^>]*data-level="0"/g)||[]).length,366);
+    assert.equal((html.match(/class="heat-future"/g)||[]).length,5);
+    assert.match(html,/data-day="2026-12-01" data-level="0" tabindex="0"/);
+  }
+});
+
 test('学习足迹固定 53 周，按本地日期移动，周内月初和跨年不漏标',()=>{
   const tuesday=at(2026,12,1);
   assert.equal(tuesday.weeks.length,53);

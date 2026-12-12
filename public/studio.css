@@ -50,12 +50,12 @@
 .composer-wrap { padding: var(--space-4) var(--space-16) var(--space-12); }
 .composer { border-radius: var(--radius-control); padding: var(--space-12) var(--space-12) var(--space-8); border-color: var(--border); }
 .composer textarea { min-height: 40px; padding: var(--space-2) var(--space-2) 0; }
-.composer textarea::placeholder { color: #758098; }
+.composer textarea::placeholder { color: var(--ink-muted); }
 .composer-context { font-size: var(--text-xs); line-height: 18px; }
 .send-button { padding: 0 var(--space-12); height: 32px; min-width: 65px; gap: var(--space-8); border-radius: var(--radius-control); }
 .composer-hint { font-size: var(--text-xs); line-height: 18px; justify-content: flex-end; margin-top: var(--space-4); }
 .attachment-tray:empty { margin: 0; }
-.board-panel { padding: 22px clamp(13px,1.65vw,30px) 14px; background: #edf0f5; }
+.board-panel { padding: 22px clamp(13px,1.65vw,30px) 14px; background: var(--canvas); }
 .board-topbar { padding: 0 0 11px; }
 .board-title { display: flex; align-items: center; gap: 9px; }
 .board-title>.ui-glyph { width: 21px; height: 21px; color: #516887; }
@@ -266,7 +266,7 @@ dialog[open] { animation: dialog-in .16s ease-out; }
 }
 .sidebar-section-label { display:flex; align-items:center; justify-content:space-between; margin-right:var(--space-8); }
 #manage-courses { color:var(--nav-secondary); padding:var(--space-2) var(--space-4); border-radius:var(--radius-small); font-size:var(--text-xs); line-height:18px; }
-#manage-courses:hover { color:white; background:var(--nav-hover); }
+#manage-courses:hover { color:var(--nav-text); background:var(--nav-hover); }
 .sidebar > :not(.teacher-list) { flex-shrink:0; }
 .browse-courses { margin-top:var(--space-12); }
 .header-title { display:flex; align-items:center; gap:var(--space-8); }
@@ -312,8 +312,8 @@ dialog[open] { animation: dialog-in .16s ease-out; }
 
 /* Domain hierarchy: dated work stays with the contact under its course. */
 .teacher-list .sidebar-section-label { flex:none; margin:var(--space-12) var(--space-8) var(--space-2) var(--space-12); }
-#course-status-filter { min-width:0; padding:var(--space-2) var(--space-4); border:1px solid var(--border); border-radius:var(--radius-control); background:var(--paper); color:var(--nav-text); font:inherit; }
-.course-status-badge { flex:none; background:var(--bg-tray); border-radius:var(--radius-small); padding:var(--space-2) var(--space-4); color:var(--text-secondary); font-size:var(--text-xs); font-weight:var(--font-medium); white-space:nowrap; }
+#course-status-filter { min-width:0; padding:var(--space-2) var(--space-4); border:1px solid var(--border-subtle); border-radius:var(--radius-control); background:var(--paper); color:var(--nav-text); font:inherit; }
+.course-status-badge { flex:none; background:var(--bg-tint); border-radius:var(--radius-small); padding:var(--space-2) var(--space-4); color:var(--text-secondary); font-size:var(--text-xs); font-weight:var(--font-medium); white-space:nowrap; }
 .course-space { flex:none; min-width:0; }
 .space-toolbar { display:flex; align-items:center; border-radius:var(--radius-control); }
 .space-toolbar:hover,.space-toolbar:focus-within { background:var(--nav-hover); }

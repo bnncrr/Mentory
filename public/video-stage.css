@@ -14,7 +14,7 @@
   position:relative; isolation:isolate; container-type:inline-size; box-sizing:border-box;
   display:grid; grid-template-rows:auto 1fr auto auto; align-items:start; gap:var(--space-2);
   width:100%; min-width:0; aspect-ratio:16/9; padding:var(--space-12);
-  overflow:hidden; border:1px solid #aebdd0; border-radius:var(--radius-panel);
+  overflow:hidden; border:1px solid var(--border-strong); border-radius:var(--radius-panel);
   background:var(--surface-subtle); color:var(--text);
 }
 .video-poster--cover { display:block; padding:0; }
@@ -24,7 +24,7 @@
 .video-poster-play {
   display:grid; place-items:center; justify-self:center; align-self:center;
   width:clamp(32px,15cqi,58px); aspect-ratio:1; padding-inline-start:.12em;
-  border:1px solid #aebdd0; border-radius:var(--radius-round); background:#f5f8ff; color:#23364b;
+  border:1px solid var(--border-strong); border-radius:var(--radius-round); background:var(--bg-tint); color:var(--accent-hover);
   font-size:var(--text-md); line-height:28px;
 }
 .video-poster-title {
@@ -175,7 +175,7 @@
 .video-player { background:var(--paper); border:1px solid var(--border-subtle); border-radius:var(--radius-panel); box-shadow:var(--shadow-paper); }
 .classroom-dialogue {
   grid-area:3/1; min-width:0; align-self:start; overflow:hidden; color:var(--text);
-  background:var(--paper); border:1px solid var(--border); border-radius:var(--radius-panel); margin-top:var(--space-4);
+  background:var(--paper); border:1px solid var(--border-subtle); border-radius:var(--radius-panel); margin-top:var(--space-4);
 }
 .classroom-dialogue summary {
   display:flex; align-items:center; gap:var(--space-8); min-height:var(--ui-control-height); padding:var(--space-8) var(--space-12);

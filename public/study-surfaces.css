@@ -13,7 +13,53 @@
   font-family: var(--font-ui);
   letter-spacing: -.025em;
 }
-.overview-head { margin-bottom: var(--space-24); }
+.overview-head { margin-bottom: var(--space-16); }
+.activity-sheet {
+  padding: clamp(14px, 1.5vw, 22px);
+  background: var(--paper);
+  border-radius: 18px;
+  box-shadow: var(--shadow-paper);
+}
+.activity-sheet > header { justify-content: flex-start; }
+.activity-stat { margin-block: var(--space-4) var(--space-12); font-size: var(--text-sm); }
+.activity-stat strong { color: var(--accent); font-size: 36px; line-height: 44px; font-weight: var(--font-semibold); }
+.activity-stat > span { color: var(--accent-hover); font-size: var(--text-sm); font-weight: var(--font-medium); }
+.heat-scroll { padding: 3px; }
+.heat-frame {
+  /* 6px focus clearance, 24px weekday axis and 52 gutters. */
+  --heat-column-gap: 2px;
+  --heat-cell-size: max(8px, (100cqi - 30px - 52 * var(--heat-column-gap)) / 53);
+  grid-template-columns: 20px max-content;
+  row-gap: 6px;
+}
+.heat-weekdays, .heat-grid { row-gap: var(--heat-column-gap); }
+.heat-months span:last-child { justify-self: end; text-align: end; }
+.heat-cell, .heat-legend i { border-radius: 3px; }
+.heat-legend i { inline-size: 12px; block-size: 12px; }
+.activity-sheet [data-level="0"] { background: #EDEFFC; }
+.activity-sheet [data-level="1"] { background: #C2D4FF; }
+.activity-sheet [data-level="2"] { background: #8DA7FE; }
+.activity-sheet [data-level="3"] { background: #7069E8; }
+.activity-sheet [data-level="4"] { background: linear-gradient(135deg, #8344D2, #B32DA7); }
+.heat-cell:is(:focus-visible,[aria-pressed=true]) {
+  position: relative;
+  z-index: 1;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+@container heatmap (width < 654px) {
+  .heat-frame { --heat-column-gap: 1px; }
+}
+@container heatmap (width < 430px) {
+  .activity-stat { flex-wrap: wrap; }
+  .activity-stat > span { width: 100%; }
+  .heat-frame { --heat-cell-size: 24px; --heat-column-gap: 2px; }
+  /* Start the scrolled view on a whole week, with room for today's focus ring. */
+  .heat-scroll { margin-inline: auto; width: calc(round(down, 100cqi - 2px, 26px) + 2px); }
+}
+@media (pointer: coarse) {
+  .heat-frame { --heat-cell-size: 24px; --heat-column-gap: 2px; }
+}
 .overview-wrap .section-top h3 { font-size: var(--text-md); line-height: 28px; font-weight: var(--font-semibold); }
 .overview-agenda .agenda-date { border-color: var(--border-subtle); color: var(--text-secondary); }
 .agenda-date b { color: var(--text); }
@@ -22,11 +68,20 @@
   gap: var(--space-12);
   background: var(--paper);
   border-color: var(--border-subtle);
+  border-inline: 1px solid var(--border-subtle);
+  align-items: center;
 }
-.overview-agenda .section-top + .agenda-row { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
-.overview-agenda .agenda-row:last-child { border-bottom: 0; border-end-start-radius: var(--radius-panel); border-end-end-radius: var(--radius-panel); }
+.overview-agenda .section-top + .agenda-row { border-top: 1px solid var(--border-subtle); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.overview-agenda .agenda-row:last-child { border-end-start-radius: var(--radius-panel); border-end-end-radius: var(--radius-panel); }
 .overview-wrap .agenda-row:is(:hover,:focus-within) { background: var(--bg-tint); }
 .advisor-courses { gap: var(--space-8); }
+.advisor-courses:has(.advisor-course) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+}
+.advisor-courses:has([data-start-course]) { flex-flow: row wrap; align-items: center; gap: var(--space-16); }
+.advisor-courses p { margin: 0; color: var(--text-secondary); }
+.overview-agenda .link-control { color: var(--accent); }
 .advisor-course > span:last-child { flex: none; }
 
 /* Keep filters, rows and headers aligned on the same page grid. */
@@ -45,7 +100,7 @@
 .outline-line { border-bottom-color: var(--border-subtle); }
 .outline-parent .outline-title { font-weight: var(--font-semibold); }
 .outline-line:is(:hover,:focus-within) { background: var(--surface-subtle); }
-.task-check { border-color: color-mix(in srgb, var(--text-secondary) 71%, var(--paper)); border-radius: var(--radius-round); }
+.task-check { border-color: var(--control-line); border-radius: var(--radius-round); }
 .outline-menu, .cal-jump-form { border: 1px solid var(--border-subtle); border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--shadow-menu); }
 .outline-menu { padding: var(--space-4); }
 .outline-menu button { border-radius: var(--radius-control); }
