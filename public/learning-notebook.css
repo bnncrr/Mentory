@@ -1,17 +1,6 @@
 .notebook-picker { display:flex; align-items:center; gap:var(--space-12); margin:0 0 var(--space-16); color:var(--text-secondary); font-size:var(--text-sm); line-height:20px }
-#modal[open]:has(.settings-tabs) { display:flex; flex-direction:column; width:min(680px,calc(100vw - 30px)); overflow:hidden; }
-#modal:has(.settings-tabs) #modal-content { display:flex; min-height:0; }
-#modal:has(.settings-tabs) .modal-body { display:flex; flex:1; flex-direction:column; min-width:0; min-height:0; padding:var(--space-12); }
-#modal:has(.settings-tabs) :is(.modal-header,.modal-description,.settings-tabs) { flex:none; }
-#modal:has(.settings-tabs) .modal-header { position:static; margin-bottom:var(--space-8); padding:0; }
-#modal:has(.settings-tabs) .modal-description { margin:0 0 var(--space-8); }
-#modal .settings-tabs { flex-wrap:nowrap; overflow-x:auto; gap:var(--space-4); margin-bottom:var(--space-8); padding:var(--space-2) var(--space-2) var(--space-8); scrollbar-width:thin; }
-.settings-tabs button { flex:none; white-space:nowrap; padding-inline:var(--space-8); }
-.settings-main { min-height:0; overflow:auto; overscroll-behavior:contain; padding-inline:var(--space-2); }
-.settings-main:has(#settings-form) { display:flex; flex-direction:column; overflow:hidden; }
 #settings-form { display:flex; flex-direction:column; min-height:0; }
 .connection-body { min-height:0; overflow:auto; overscroll-behavior:contain; padding-inline:var(--space-2); scrollbar-width:thin; }
-#modal #settings-form .modal-actions { flex:none; position:static; margin:0; padding:var(--space-8) 0 0; border-top:1px solid var(--border); }
 .connection-disclosure summary { cursor:pointer; font-size:var(--text-sm); line-height:20px; }
 #schedule-settings .form-status:empty {display:none}
 #capability-settings .form-status:empty {display:none}
@@ -103,4 +92,3 @@
 .tts-actions .text-button {margin-left:auto; color:var(--text-secondary); background:none; border:0; padding:var(--space-4) 0; cursor:pointer}
 .tts-actions .text-button:hover {color:var(--text)}
 .classroom-tts-settings [hidden] {display:none}
-@media(max-width:430px){.classroom-tts-model {grid-template-columns:18px minmax(0,1fr); gap:var(--space-8)}.classroom-tts-model .tts-row-state {grid-column:2; padding-top:0}.tts-actions .text-button {margin-left:0}.settings-tabs {gap:var(--space-4)}.settings-tabs button {font-size:var(--text-xs);line-height:18px; padding-left:var(--space-8); padding-right:var(--space-8)}}

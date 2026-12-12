@@ -52,8 +52,8 @@ export function connectionForm(config={}) {
   </form>`;
 }
 
-export function bindConnectionForm(config, {api, pullState, onSaved}) {
-  const form = document.querySelector('#settings-form');
+export function bindConnectionForm(config, {host,signal, api, pullState, onSaved}) {
+  const form = host.querySelector('#settings-form');
   const fields = form.elements;
   const status = form.querySelector('#settings-status');
   const listStatus = form.querySelector('#connection-list-status');
@@ -168,7 +168,7 @@ export function bindConnectionForm(config, {api, pullState, onSaved}) {
         config = await api('/api/settings', draft);
         choose(config.id);
         await pullState();
-        if (form.isConnected && form.closest('dialog')?.open) onSaved?.();
+        if (form.isConnected && !signal.aborted) onSaved?.();
       } else {
         const result = await api('/api/settings/test', draft);
         modelList(result.models);
@@ -183,7 +183,7 @@ export function bindConnectionForm(config, {api, pullState, onSaved}) {
     finally {
       controls.forEach(el => {el.disabled = false;});
       updateHints();
-      if (form.isConnected && form.closest('dialog')?.open) {
+      if (form.isConnected && !signal.aborted) {
         const body=form.querySelector('.connection-body');
         body.scrollTop=body.scrollHeight;
       }

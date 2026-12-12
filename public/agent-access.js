@@ -8,8 +8,8 @@ export const agentAccessHtml = `<form id="agent-access-form">
   <div class="form-status" role="status" aria-live="polite"></div>
 </form>`;
 
-export function bindAgentAccess({api, saveAgentAccess, getAgentAccess}) {
-  const form = document.querySelector('#agent-access-form');
+export function bindAgentAccess({host,signal, api, saveAgentAccess, getAgentAccess}) {
+  const form = host.querySelector('#agent-access-form');
   const select = form.elements.mode;
   const button = form.querySelector('button');
   const status = form.querySelector('[role=status]');

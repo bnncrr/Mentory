@@ -43,8 +43,10 @@ try{
   await settings.getByLabel('模型下载源').selectOption('https://hf-mirror.com');
   await settings.getByLabel('识别语言').selectOption('zh');
   await page.waitForFunction(()=>document.querySelector('[name=language]').value==='zh'&&!document.querySelector('[name=language]').disabled);
-  await page.getByRole('button',{name:'模型连接',exact:true}).click();
-  await page.locator('[data-notebook-tab=speech]').click();
+  if(await page.locator('header [data-section]').isVisible())await page.locator('header [data-section]').click();
+  await page.locator('nav [data-section=connection]').click();
+  if(await page.locator('header [data-section]').isVisible())await page.locator('header [data-section]').click();
+  await page.locator('[data-section=speech]').click();
   await page.waitForFunction(()=>document.querySelector('[name=speech-model][value=sensevoice-fp32]')?.checked);
   assert.equal(await settings.getByLabel('模型下载源').inputValue(),'https://hf-mirror.com');
   assert.equal(await settings.getByLabel('识别语言').inputValue(),'zh');
@@ -61,7 +63,7 @@ try{
     await page.waitForTimeout(6500);await tryVoice.click();await settings.locator('output:not([hidden])').waitFor({timeout:60000});
     const result=await settings.locator('output').innerText();assert.ok(result.trim());console.log('✔ 设置内试录：'+result);
   }
-  await page.locator('#modal [data-close-modal]').first().click();
+  await page.locator('#settings-page [data-return]').first().click();
   assert.equal(await bar.inputValue(),'保留这段课堂草稿');
   assert.equal(app.store.getTeacherView('advisor').messages.some(m=>m.role==='user'),false);
   if(!wav){

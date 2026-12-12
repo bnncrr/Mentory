@@ -104,11 +104,13 @@ for(const engine of ['chromium','firefox']){
 
         if(width===390)await page.locator('#menu-toggle').click();
         await page.locator('#settings-button').click();
-        const voiceTab=page.locator('#modal').getByRole('button',{name:'语音输入',exact:true});
+        const voiceTab=page.locator('#settings-page').getByRole('button',{name:'语音输入',exact:true});
         await voiceTab.click();
         await page.locator('[data-model-status]').filter({hasText:'未安装'}).last().waitFor();
         assert.equal(await page.locator('[data-model-status]').filter({hasText:'未安装'}).count(),2);
-        await page.locator('#modal').getByRole('button',{name:'模型连接',exact:true}).click();
+        if(width===390)await page.locator('header [data-section]').click();
+        await page.locator('#settings-page nav [data-section=connection]').click();
+        if(width===390)await page.locator('header [data-section]').click();
         await voiceTab.click();
         await page.locator('[data-model-status]').filter({hasText:'未安装'}).last().waitFor({timeout:500});
         assert.ok(await page.getByRole('button',{name:'下载并准备',exact:true}).isEnabled());

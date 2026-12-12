@@ -25,7 +25,7 @@ function targets(snapshot) {
 
 export function scheduledTasksHtml(snapshot) {
   if (!snapshot.config?.configured || snapshot.config.mock) {
-    return '<p class="field-hint" role="status">连接模型后就可以设置定时任务。</p><div class="modal-actions"><button type="button" class="primary-button" data-notebook-tab="connection">设置模型连接</button></div>';
+    return '<p class="field-hint" role="status">连接模型后就可以设置定时任务。</p><div class="modal-actions"><button type="button" class="primary-button" data-section="connection">设置模型连接</button></div>';
   }
   return `<section id="schedule-settings" aria-label="定时任务">
     <label class="field">交付到<select name="teacherId">${targets(snapshot).map(({ id, label }) => `<option value="${esc(id)}">${esc(label)}</option>`).join('')}</select></label>
@@ -65,8 +65,8 @@ function scheduleTiming(form) {
   return { kind: 'weekly', time: time.value, timeZone: zone(), weekdays };
 }
 
-export function bindScheduledTasks({ api, initialTeacherId }) {
-  const root = document.getElementById('schedule-settings');
+export function bindScheduledTasks({host,signal,  api, initialTeacherId }) {
+  const root = host.querySelector('#schedule-settings');
   if (!root) return;
   const target = root.querySelector('[name="teacherId"]');
   const form = root.querySelector('#scheduled-task-form');

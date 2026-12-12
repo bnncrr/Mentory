@@ -205,7 +205,7 @@ try{
   await chrome.reload();
   await expectChip(chrome,settings,confined);
   await openSettings(chrome,confined);
-  await chrome.getByRole('button',{name:'关闭窗口'}).click();
+  await chrome.locator('#settings-page [data-return]').click();
   await goTo(chrome,group.id);
   await chrome.getByRole('heading',{name:group.name,exact:true}).waitFor();
   assert.equal(await chrome.locator(accessSelector).isVisible(),false);
@@ -226,7 +226,7 @@ try{
   await form.getByRole('button',{name:'保存权限'}).click();
   await recordSwitch(await restore,confined,full);
   await form.getByText('权限已保存。').waitFor();
-  await fox.getByRole('button',{name:'关闭窗口'}).click();
+  await fox.locator('#settings-page [data-return]').click();
   await expectChip(fox,settings,full);
   phase='Firefox restored full turn';
   if(!report.uiOnly)report.restored=await runCommand(fox,full);

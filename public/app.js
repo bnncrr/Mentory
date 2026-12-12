@@ -14,7 +14,8 @@ import {availableReferences, bindComposerPicker, contextGlyph, contextLabel} fro
 import { bindVoiceInput } from './voice-input.js';
 import { advisorOverview, renderPlan, bindPlanner } from './planner.js';
 import { openPreferences } from './learning-notebook.js';
-import { connectionForm, bindConnectionForm, connectionConsentHtml } from './model-connection.js';
+import {mountSettings} from './settings.js';
+import { connectionConsentHtml } from './model-connection.js';
 import { createSource } from './vendor/ds-bot-source.js';
 import {openBoardHistory} from './board-history.js';
 import {boardReferenceFields,boardReferenceHash,boardReferenceKey,storedBoardReferences} from './board-reference.js';
@@ -584,6 +585,17 @@ function resumeNavigation(){
  }
 }
 async function openWorkspaceAddress(){
+ const settings=settingsHash();
+ if(settingsPage){
+   if(!settingsPage.canLeave()){
+     history.pushState(settingsPage.entry,'',settingsPage.address);
+     return;
+   }
+   const resume=settingsPage.resume && settingsPage.source===location.hash;
+   settingsPage.leave();
+   if(resume)return;
+ }
+ if(settings)return showSettings(settings[1]||'');
  const address=location.hash, request=++navigationRequest;
  if(ui.sending||ui.captureLock){pendingAddress=true;return;}
  pendingAddress=false;
@@ -2813,14 +2825,69 @@ function editCourseTeacher(course,teacher=null,afterCreate){
   };
 }
 async function refreshLearningNotes(){ await pullState(); if(ui.view==='chat')await pullTeacher(); else if(ui.view==='files')await renderFileView(); }
+let settingsPage;
+const settingsHash = () => /^#settings(?:\/([^/]*))?$/.exec(location.hash);
+function showSettings(tab, returnToDraft=false) {
+  if(showcase)return;
+  if(settingsPage)return settingsPage.show(tab);
+  const host=$('#content-view'), workspace=$('#workspace'), scroll=$('#chat-scroll');
+  const resume=!settingsHash()||!history.state?.learningSource;
+  const source=settingsHash() ? history.state?.learningSource || chatHref(ui.teacherId) : location.hash;
+  const focus=document.activeElement, top=scroll.scrollTop, contentTop=host.scrollTop;
+  const hidden=host.hidden;
+  const layers=[$('.topbar'),workspace];
+  const previous=layers.map(node=>node.inert);
+  picker?.close();voiceInput?.cancel();composerModel?.close();closeNavigation();
+  saveDraft();
+  if($('#modal').open)closeModal();
+  for(const node of layers)node.inert=true;
+  host.hidden=false;
+  host.classList.add('settings-open');
+  const route=id=>'#settings'+(id?'/'+id:'');
+  const navigate=id=>{
+    if(!settingsPage.canLeave())return;
+    writeAddress(route(id),true);
+    settingsPage.address=location.hash;
+    settingsPage.show(id);
+  };
+  function back(){
+    if(!settingsPage?.canLeave())return;
+    if(history.state?.settingsEntry)history.back();
+    else {
+      history.replaceState(null,'',source||location.pathname+location.search);
+      settingsPage.leave();
+    }
+  }
+  if(!settingsHash())writeAddress(route(tab),false,{learningSource:source,settingsEntry:true});
+  const view=mountSettings(host,{
+    origin:$('#header-title').innerText.split('\n')[0]||currentTeacher()?.name||'学习空间',
+    getSnapshot:()=>state.getSnapshot(),initialTeacherId:ui.teacherId,api,saveAgentAccess,toast,
+    getAgentAccess:()=>state.getSnapshot().config.agentAccess,
+    pullState:async()=>{await pullState();await composerModel?.refresh();},
+    onSaved:returnToDraft?()=>{back();toast('模型设置已保存，可以发送刚才的提问。');}:undefined,
+    back,navigate,
+  });
+  settingsPage={...view,resume,source,back,entry:history.state,address:location.hash,
+    canLeave:()=>!host.querySelector('[data-unsaved]')||confirm('放弃还没有保存的修改？'),
+    leave(){
+      view.dispose();
+      settingsPage=null;
+      host.classList.remove('settings-open');
+      host.hidden=hidden;
+      host.scrollTop=contentTop;
+      layers.forEach((node,i)=>node.inert=previous[i]);
+      scroll.scrollTop=top;
+      (returnToDraft?$('#message-input'):focus)?.focus({preventScroll:true});
+    }
+  };
+  view.show(tab);
+}
+
 function preferencesForm({settings=false,tab,courseId='',returnToDraft=false}={}) {
   if(showcase)return;
-  openPreferences({getSnapshot:()=>state.getSnapshot(),initialCourseId:courseId,initialTeacherId:ui.teacherId,settings,tab,
-    onConnectionSaved:returnToDraft?()=>{closeModal();$('#message-input').focus();toast('模型设置已保存，可以发送刚才的提问。');}:undefined,
-    showModal,closeModal,api,saveAgentAccess,refresh:refreshLearningNotes,pullState:async()=>{
-      await pullState();
-      await composerModel?.refresh();
-    },toast,connectionForm,bindConnectionForm});
+  if(settings)return showSettings(tab??(matchMedia('(max-width:760px)').matches?'':'connection'),returnToDraft);
+  openPreferences({getSnapshot:()=>state.getSnapshot(),initialCourseId:courseId,
+    showModal,closeModal,api,refresh:refreshLearningNotes,toast});
 }
 function libraryScopeForEntry(){
   if(ui.view==='chat')return currentCourse()?.id || 'advisor';
@@ -3288,7 +3355,14 @@ installCodeCopy();
  $('#board-widget-open').addEventListener('click',expandBoardWidget);
  $('#board-drafts').addEventListener('click',()=>showBoardDrafts().catch(handleError));
  draftUpdates.onmessage=()=>void renderBoardDrafts();
- document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open, .space-actions:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
+ document.addEventListener('keydown',e=>{
+ if(settingsPage){
+   if(e.key==='Escape'&&!e.isComposing&&!e.defaultPrevented&&!document.querySelector('dialog[open]')){
+     e.preventDefault();settingsPage.back();
+   }
+   return;
+ }
+ if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open, .space-actions:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
  if(ui.view==='chat'&&hasBoard()&&!tutorReader.visible()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();undoInk(e.shiftKey||e.key.toLowerCase()==='y');}
    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!locked()){

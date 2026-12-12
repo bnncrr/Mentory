@@ -105,7 +105,7 @@ let app, url;
 try {
   app = await createApp(config);
   url = await app.listen();
-  const grant = await post({mode:'danger-full-access',previousMode:'workspace-write'},'/api/settings/agent-access');
+  const grant = await post({mode:'danger-full-access',previousMode:'danger-full-access'},'/api/settings/agent-access');
   assert.equal(grant.status,200);
   const {course,teacher} = await app.store.createCourse({name:'合成课程'});
   const second = await app.store.addCourseTeacher(course.id,{name:'另一位老师'});

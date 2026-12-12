@@ -25,14 +25,14 @@ function statusText(state) {
   return phases[state.phase]||'正在准备';
 }
 
-export function bindVoiceSettings({api,toast}) {
-  const root=document.querySelector('.voice-settings'),dialog=root.closest('dialog');
-  const live=()=>root.isConnected&&dialog.open;
+export function bindVoiceSettings({host,signal, api,toast}) {
+  const root=host.querySelector('.voice-settings');
+  const live=()=>root.isConnected&&!signal.aborted;
   const cacheKey=workspaceKey('speech-catalog');
   let latest, busy=false, timer, revision=0, mic, disposed=false;
 
-  function dispose(){disposed=true;clearTimeout(timer);mic?.dispose();dialog.removeEventListener('close',dispose);}
-  dialog.addEventListener('close',dispose);
+  function dispose(){disposed=true;clearTimeout(timer);mic?.dispose();}
+
   function schedule() {
     clearTimeout(timer);
     if(latest.providers.some(p=>!settled(p.preparation.phase)))timer=setTimeout(()=>refresh().catch(fail),latest.providers.some(p=>p.preparation.phase==='checking')?200:450);

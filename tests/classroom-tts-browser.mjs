@@ -42,7 +42,7 @@ try{
   page.on('request',request=>{if(request.resourceType()!=='data')requests.push(request.url());});
   await page.goto(url);await page.waitForSelector('[data-teacher="advisor"]',{state:'attached'});
   await page.locator('#menu-toggle').click();await page.locator('#settings-button').click();
-  await page.locator('[data-notebook-tab=classroom-tts]').click();
+  await page.locator('[data-section=classroom-tts]').click();
   const section=page.locator('.classroom-tts-settings');
   await section.getByRole('radio',{name:/Kokoro 高质量/}).waitFor();
   assert.equal(await section.getByRole('radio').count(),3);

@@ -275,10 +275,10 @@ async function permissions(page, info, screenshot, exerciseSave) {
   const fallbacks = [1440, 390].includes(info.viewport) ? await checkPlacementFallbacks(page, info, trigger) : [];
   if (info.viewport === 1440) {
     await page.locator('#settings-button').click();
-    const settings = page.locator('#modal');
+    const settings = page.locator('#settings-page');
     await settings.getByRole('button', {name:'本机工具', exact:true}).click();
     await settings.locator('#agent-access-description').getByText(rows.find(row => row.pressed).note, {exact:true}).waitFor();
-    await settings.getByRole('button', {name:'关闭窗口'}).click();
+    await settings.locator('[data-return]').click();
   }
   return {...placement, closedComposer, closedDraft, closedAnchor, fallbacks, initial, rows, visualNames, saved};
 }

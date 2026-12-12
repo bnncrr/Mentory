@@ -6,7 +6,7 @@ const states = {ready:'已就绪', connecting:'正在连接', error:'连接失�
 
 export function capabilitiesHtml(snapshot) {
   if (!snapshot.config?.configured || snapshot.config.mock) {
-    return '<p class="field-hint" role="status">连接模型后可以管理扩展能力。</p><div class="modal-actions"><button type="button" class="primary-button" data-notebook-tab="connection">设置模型连接</button></div>';
+    return '<p class="field-hint" role="status">连接模型后可以管理扩展能力。</p><div class="modal-actions"><button type="button" class="primary-button" data-section="connection">设置模型连接</button></div>';
   }
   return `<section id="capability-settings" aria-label="扩展能力">
     <label class="field">查看老师私聊<select name="teacherId" disabled></select></label>
@@ -95,8 +95,8 @@ function formValues(form, original) {
   return input;
 }
 
-export function bindCapabilities({api, initialTeacherId}) {
-  const root = document.getElementById('capability-settings');
+export function bindCapabilities({host,signal, api, initialTeacherId}) {
+  const root = host.querySelector('#capability-settings');
   if (!root) return;
   const target = root.querySelector('select');
   const scope = root.querySelector('[data-capability-scope]');

@@ -1,0 +1,38 @@
+#content-view.settings-open {
+  position: fixed; inset: 0; z-index: 100; padding: 0; overflow: hidden;
+  background: var(--paper); display: block;
+}
+.settings-open > :not(#settings-page) { display: none !important; }
+#settings-page {
+  height: 100%; display: grid; grid-template: auto minmax(0,1fr) / 216px minmax(0,1fr);
+  color: var(--text); font-size: var(--text-sm); line-height: 1.6;
+}
+#settings-page > header {
+  grid-column: 1/-1; display: flex; align-items: center; gap: 16px;
+  padding: 10px 20px; border-bottom: 1px solid var(--border);
+}
+#settings-page > header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+#settings-page :is(header,nav) button {
+  border: 0; background: transparent; padding: 9px 14px; color: inherit;
+  font-weight: 550; border-radius: 9px; flex-shrink: 0; text-align: left;
+}
+#settings-page > header [data-return] { background: var(--text); color: var(--paper); }
+#settings-page > header [data-section] { display: none; }
+#settings-page > nav { padding: 24px 16px; background: var(--canvas); border-right: 1px solid var(--border); overflow: auto; }
+#settings-page > nav button { display: block; width: 100%; margin-block: 2px; }
+#settings-page > nav button:hover { background: var(--border-subtle); }
+#settings-page > nav button[aria-current] { background: var(--paper); color: var(--accent-ink); box-shadow: 0 1px 4px #14202018; }
+#settings-page > nav h2 { font-size: 12px; color: var(--text-secondary); margin: 26px 14px 6px; }
+#settings-page > nav h1 { margin: 0 14px; font-size: 22px; }
+#settings-page > article { overflow: auto; padding: 26px clamp(18px,4vw,72px) calc(36px + env(safe-area-inset-bottom)); }
+#settings-page > article > * { max-width: 780px; margin: auto; }
+#settings-page[data-active=connection] > article > * { max-width: 1100px; }
+#settings-page > article > h1 { font-size: 24px; margin-bottom: 20px; outline: none; }
+@media(max-width:760px) {
+  #settings-page { grid-template-columns: minmax(0,1fr); }
+  #settings-page > header { padding: 8px; gap: 8px; }
+  #settings-page:not(.directory) > header [data-section] { display: block; margin-left: auto; }
+  #settings-page.directory > article, #settings-page:not(.directory) > nav { display: none; }
+  #settings-page > article { padding-top: 16px; }
+}
+body:has(.settings-open) :is(#workspace,.topbar,#sidebar) { visibility: hidden; }

@@ -20,8 +20,8 @@ function since(period){
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 }
 
-export async function bindUsage({api}){
-  const root=document.querySelector('.model-usage'),report=root.querySelector('[data-usage-report]');
+export async function bindUsage({host,signal, api}){
+  const root=host.querySelector('.model-usage'),report=root.querySelector('[data-usage-report]');
   const period=root.querySelector('[name="usage-period"]'),contact=root.querySelector('[name="usage-contact"]'),model=root.querySelector('[name="usage-model"]');
   try{
     const data=await api('/api/settings/model-usage');

@@ -9,18 +9,17 @@ const mb = bytes => Math.round(Number(bytes || 0) / 1e6) + ' MB';
 
 export const classroomTtsSettingsHtml = '<section class="voice-settings classroom-tts-settings" aria-label="课堂语音设置"><p role="status">正在读取本机课堂语音模型…</p></section>';
 
-export function bindClassroomTtsSettings({api, toast}) {
-  const root = document.querySelector('.classroom-tts-settings');
-  const dialog = root.closest('dialog');
-  const live = () => root.isConnected && dialog.open;
+export function bindClassroomTtsSettings({host,signal, api, toast}) {
+  const root = host.querySelector('.classroom-tts-settings');
+  const live = () => root.isConnected && !signal.aborted;
   let latest, busy = false, timer, disposed = false, deleteArmed = null;
 
   function dispose() {
     disposed = true;
     clearTimeout(timer);
-    dialog.removeEventListener('close', dispose);
+
   }
-  dialog.addEventListener('close', dispose);
+
 
   function fail(message) {
     if (!live() || disposed) return;
@@ -138,7 +137,7 @@ export function bindClassroomTtsSettings({api, toast}) {
 
   function schedule() {
     clearTimeout(timer);
-    if (latest?.job && !settled(latest.job.phase)) timer = setTimeout(() => refresh().catch(() => {}), 500);
+    if (!disposed && latest?.job && !settled(latest.job.phase)) timer = setTimeout(() => refresh().catch(() => {}), 500);
   }
 
   async function refresh() {
@@ -167,7 +166,7 @@ export function bindClassroomTtsSettings({api, toast}) {
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && live()) void refresh().catch(() => {});
-  });
+  }, {signal});
   void refresh().catch(error => fail(error.message));
   return dispose;
 }

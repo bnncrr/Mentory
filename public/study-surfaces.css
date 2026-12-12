@@ -217,9 +217,6 @@
   .advisor-panel:has(.overview-wrap) { padding:20px; }
   .plan-toolbar { padding-block:12px; }
   .plan-filters { padding-top:10px; }
-  #modal[open]:has(.settings-tabs) { width:min(760px,calc(100vw - 30px)); }
-  #modal:has(.settings-tabs) .modal-body { padding:16px 20px; }
-  #modal .settings-tabs { padding:4px; }
   #settings-form .connection-disclosure { margin:4px 0 12px; }
   #settings-form .connection-disclosure p { font-size:var(--text-sm); line-height:22px; }
   #settings-form .field { margin-block:10px; }
