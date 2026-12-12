@@ -1343,7 +1343,7 @@ function fitBoard(){
  const width=$('#board-viewport').clientWidth;
  if(!width)return;
  const compact=width<500;
- const fitScale=Math.min(1,(width-2)/(renderer.page.width||1000));
+ const fitScale=Math.min(2,width/(renderer.page.width||1000));
  // Keep text readable across the breakpoint. Cards can expand independently.
  const scale=ui.zoom||(ui.fitWidth?fitScale:Math.max(.62,fitScale));
  panel.toggleAttribute('data-compact-board',compact);
@@ -2428,7 +2428,7 @@ function pointerDown(e){
  if(!e.target.closest('#board-surface')||e.target.closest('.expand-widget, .widget-wrap[popover], .board-quote-button'))return;
  e.preventDefault();
  const point=boardPoint(e,renderer);
- if(ui.tool==='text'){showTextNote(point);return;}
+ if(ui.tool==='text')return;
  $('#board-viewport').setPointerCapture(e.pointerId);
  const draw=ui.draw={renderer,page:renderer.page,previous:annotationSnapshot(),pointerId:e.pointerId};
  if(ui.tool==='eraser'){eraseAt(point);return;}
@@ -2504,7 +2504,47 @@ function eraseAt(p){
  page.notes=page.notes.filter((n,i)=>!(p[0]>=n.x&&p[0]<=n.x+(notes[i]?.offsetWidth||220)&&p[1]>=n.y&&p[1]<=n.y+(notes[i]?.offsetHeight||50)));
  ui.renderer.renderInk();
 }
-function showTextNote([x,y]){showModal('写下自己的尝试','可以写步骤、问题，或一个还不确定的想法。',`<form id="note-form"><label class="field">黑板文字<textarea name="text" autofocus placeholder="我想先试试这样…" required></textarea></label><div class="modal-actions"><button type="button" data-close-modal class="ui-control ui-control--secondary">取消</button><button class="ui-control ui-control--primary">放到黑板上</button></div></form>`);$('#note-form').onsubmit=e=>{e.preventDefault();rememberUndo();const note={id:uid('note'),author:'student',text:new FormData(e.target).get('text'),x:Math.max(10,Math.min(ui.renderer.page.width-200,x)),y:Math.max(10,y),color:ui.color,anchorPoint:[x,y]};note.anchor=locateBoardMark(note,measureBoardTargets(ui.renderer.surface),'drawing');ui.renderer.page.teacherAppendOnly=true;ui.renderer.page.notes.push(note);ui.renderer.renderInk();markBoardDirty();closeModal();};}
+function editBoardAt(left,top,point){
+ const renderer=ui.renderer,page=renderer?.page;
+ if(locked()||!page||showcase)return;
+ const form=document.createElement('form');
+ form.id=point?'note-form':'new-page-form';
+ form.className='board-editor';
+ form.popover='auto';
+ form.innerHTML=(point
+   ? '<textarea aria-label="黑板文字" rows="2" required autofocus placeholder="写下你的想法…"></textarea>'
+   : '<input aria-label="这一页的主题" name="title" required autofocus placeholder="这一页的主题">')+
+   '<footer><button type="button" class="ui-control ui-control--secondary">取消</button><button class="ui-control ui-control--primary">'+(point?'放到黑板上':'新建黑板页')+'</button></footer>';
+ $('#board-panel').append(form);
+ form.ontoggle=()=>{if(!form.matches(':popover-open'))form.remove();};
+ form.querySelector('button').onclick=()=>form.hidePopover();
+ const field=form.elements[0];
+ field.name=point?'text':'title';
+ field.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit();}
+ };
+ form.onsubmit=e=>{
+   e.preventDefault();
+   const text=field.value.trim();
+   if(!text)return;
+   form.hidePopover();
+   if(locked()||renderer!==ui.renderer||page!==renderer.page)return;
+   if(!point){addBoardPage(text);return;}
+   rememberUndo();
+   const [x,y]=point;
+   const note={id:uid('note'),author:'student',text,x:Math.max(10,Math.min(page.width-200,x)),y:Math.max(10,y),color:ui.color,anchorPoint:point};
+   note.anchor=locateBoardMark(note,measureBoardTargets(renderer.surface),'drawing');
+   page.teacherAppendOnly=true;
+   page.notes.push(note);
+   renderer.renderInk();
+   markBoardDirty();
+ };
+ form.showPopover();
+ const bounds=$('#board-panel').getBoundingClientRect();
+ form.style.left=Math.max(bounds.left,Math.min(left,bounds.right-form.offsetWidth))+'px';
+ form.style.top=Math.max(bounds.top,Math.min(top,bounds.bottom-form.offsetHeight))+'px';
+ field.focus();
+}
 function updateHistoryButtons(){
  const page=ui.renderer?.page;
  $('#undo-ink').disabled=locked()||!(ui.undo.length||page?.ink.length||page?.notes.length);
@@ -2533,7 +2573,10 @@ function addBoardPage(title) {
  showBoardSheet(ui.renderer,{...board,currentPageId:id},null,{save:true});
  markBoardDirty({student:false});
 }
-async function newPage(){if(locked())return;showModal('翻开新的一页','原来的板书会保留，可以随时回来。',`<form id="new-page-form"><label class="field">这一页的主题<input name="title" placeholder="例如：课堂讨论 · 第一页" required autofocus></label><div class="modal-actions"><button type="button" data-close-modal class="ui-control ui-control--secondary">取消</button><button class="ui-control ui-control--primary">新建黑板页</button></div></form>`);$('#new-page-form').onsubmit=async e=>{e.preventDefault();addBoardPage(new FormData(e.target).get('title'));closeModal();};}
+function newPage(){
+ const anchor=$('#new-page').getBoundingClientRect();
+ editBoardAt(anchor.left,anchor.bottom+4);
+}
 function showModal(title, description, body) {
  const dialog = $('#modal');
  const content = $('#modal-content');
@@ -3203,7 +3246,11 @@ installCodeCopy();
    const option=e.target.selectedOptions[0], pageId=option.value;
    clearBoardAddress();
    if(option.hasAttribute('data-jump-block')){renderPages();await locateWidget(pageId);}
-   else await chooseBoardPage(pageId,true);};$('#board-expand').onclick=()=>{if(!layout.unfocus())layout.focus();};$('#zoom-label').onclick=()=>zoomBoard(0);$('#zoom-in').onclick=()=>zoomBoard(.1);$('#zoom-out').onclick=()=>zoomBoard(-.1);const viewport=$('#board-viewport');viewport.tabIndex=0;viewport.setAttribute('aria-label','黑板阅读区');viewport.addEventListener('pointerdown',pointerDown);viewport.addEventListener('pointermove',pointerMove);viewport.addEventListener('pointerup',pointerUp);viewport.addEventListener('pointercancel',pointerUp);viewport.addEventListener('lostpointercapture',pointerUp);viewport.addEventListener('touchmove',e=>{if(ui.tool!=='interact')e.preventDefault()},{passive:false});new ResizeObserver(fitBoard).observe(viewport);
+   else await chooseBoardPage(pageId,true);};$('#board-expand').onclick=()=>{if(!layout.unfocus())layout.focus();};$('#zoom-label').onclick=()=>zoomBoard(0);$('#zoom-in').onclick=()=>zoomBoard(.1);$('#zoom-out').onclick=()=>zoomBoard(-.1);const viewport=$('#board-viewport');viewport.tabIndex=0;viewport.setAttribute('aria-label','黑板阅读区');viewport.addEventListener('click',event=>{
+   if(ui.tool==='text'&&ui.renderer&&event.target.closest('#board-surface')&&!event.target.closest('.expand-widget,.widget-wrap[popover],.board-quote-button')){
+     editBoardAt(event.clientX,event.clientY,boardPoint(event,ui.renderer));
+   }
+ });viewport.addEventListener('pointerdown',pointerDown);viewport.addEventListener('pointermove',pointerMove);viewport.addEventListener('pointerup',pointerUp);viewport.addEventListener('pointercancel',pointerUp);viewport.addEventListener('lostpointercapture',pointerUp);viewport.addEventListener('touchmove',e=>{if(ui.tool!=='interact')e.preventDefault()},{passive:false});new ResizeObserver(fitBoard).observe(viewport);
  $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')||e.target.closest('[data-close-modal]'))closeModal();const snap=e.target.closest('[data-record-snapshot]');if(snap)showSnapshot(snap.dataset.recordSnapshot,snap.dataset.historyMessage,snap.dataset.historyTeacher||ui.recordTeacherId||ui.teacherId);const original=e.target.closest('[data-record-message]');if(original){closeModal();selectTeacher(original.dataset.recordTeacher||ui.recordTeacherId||ui.teacherId,{messageId:original.dataset.recordMessage}).catch(handleError);}});
  $('#content-view').onclick=e=>{
    const chat=e.target.closest('[data-course-chat]');if(chat?.dataset.courseChat)selectTeacher(chat.dataset.courseChat).catch(handleError);
@@ -3219,7 +3266,7 @@ installCodeCopy();
  $('#board-widget-open').addEventListener('click',expandBoardWidget);
  $('#board-drafts').addEventListener('click',()=>showBoardDrafts().catch(handleError));
  draftUpdates.onmessage=()=>void renderBoardDrafts();
- document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
+ document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
  if(ui.view==='chat'&&hasBoard()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();undoInk(e.shiftKey||e.key.toLowerCase()==='y');}
    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!locked()){

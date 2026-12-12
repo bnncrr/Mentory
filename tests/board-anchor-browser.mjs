@@ -33,7 +33,7 @@ try{
   const center=b=>[b.x+b.width/2,b.y+b.height/2];
   async function drawArrow(x,y) {
     await page.locator('[data-tool=arrow]').click();
-    await page.mouse.move(x-25,y-15);await page.mouse.down();await page.mouse.move(x,y,{steps:4});await page.mouse.up();
+    await page.mouse.move(x-18,y-15);await page.mouse.down();await page.mouse.move(x,y,{steps:4});await page.mouse.up();
   }
   async function circle(left,top,right,bottom){
     await page.locator('[data-tool=pen]').click();
@@ -50,7 +50,9 @@ try{
   await page.locator('[data-tool=text]').click();
   const paragraph=surface.locator('[data-block-id=answer] p').last();
   const point=await paragraph.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const box=range.getBoundingClientRect();return [box.left+3,box.top+box.height/2];});
-  await page.mouse.click(...point);await page.locator('#note-form textarea').fill('为什么比较增量？');await page.locator('#note-form .ui-control--primary').click();
+  await page.mouse.click(...point);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.locator('#note-form textarea').fill('为什么比较增量？');await page.locator('#note-form .ui-control--primary').click();
   const longText=surface.locator('[data-block-id=spacer] p').first();
   const lastLine=await longText.evaluate(el=>{
     el.scrollIntoView({block:'end'});
@@ -118,5 +120,11 @@ try{
   assert.deepEqual(changedArrow.drawnTargets,arrow.targets);
   const frozen=await (await fetch(base+'/api/teachers/'+teacher.id+'/messages/'+encodeURIComponent(sent.message.id)+'/board')).json();
   assert.deepEqual(frozen.board.pages[0].ink[0].anchor,arrow);
+  await page.locator('[data-reader-close]').click();
+  await page.locator('#new-page').click();
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.getByLabel('这一页的主题').fill('独立练习');
+  await page.getByLabel('这一页的主题').press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#board-page-select').selectedOptions[0]?.label.endsWith('独立练习'));
   console.log('板书圈画：跨式候选、箭尖、注记、视口外与非当前页、手机转屏、改板后的原指向及历史回看均已核对。',dir);
 } finally {await browser?.close();await app.close();}

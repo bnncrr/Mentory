@@ -238,7 +238,7 @@ a:hover { text-decoration: underline; }
 .pagebar-spacer, .toolbar-spacer { flex: 1; }
 .turn-label { border-radius: 4px; padding: 4px 7px; background: #edf3f0; color: #57816e; font-size: 10px; white-space: nowrap; }
 .turn-label.teacher-turn { color: var(--accent-ink); background: var(--accent-soft); }
-.board-viewport { flex: 1; min-height: 0; position: relative; overflow: auto; border: 1px solid var(--border); background: var(--paper); scrollbar-width: thin; scrollbar-color: #cbd3df transparent; }
+.board-viewport { flex: 1; min-height: 0; position: relative; overflow: auto; border: 0; background: var(--paper); scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .board-scale { position: relative; }
 .board-surface { position: relative; isolation: isolate; overflow: hidden; transform-origin: top left; padding: 58px 58px 70px; background-color: var(--paper); font-family: var(--font-ui); color: var(--text); }
 .sheet-heading { position: relative; z-index: 1; max-width: 100%; padding-bottom: 25px; margin-bottom: 28px; border-bottom: 1px solid var(--border-subtle); }
@@ -279,7 +279,6 @@ a:hover { text-decoration: underline; }
 .board-locked .widget-frame, .board-drawing .widget-frame { pointer-events: none; }
 .board-drawing .board-block { user-select: none; }
 .board-drawing { touch-action: none; }
-#workspace[data-layout=focus-board] .board-panel > :is(.board-viewport,.board-pagebar,.board-toolbar) { align-self: center; width: 100%; max-width: 1200px; }
 .save-warning { color: var(--warning) !important; }
 
 /* Advisor: goals and course entry points rather than a marketing hero. */

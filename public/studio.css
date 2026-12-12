@@ -58,7 +58,7 @@
 .board-panel { padding: 22px clamp(13px,1.65vw,30px) 14px; background: var(--canvas); }
 .board-topbar { padding: 0 0 11px; }
 .board-title { display: flex; align-items: center; gap: 9px; }
-.board-title>.ui-glyph { width: 21px; height: 21px; color: #516887; }
+.board-title>.ui-glyph { width: 21px; height: 21px; color: var(--text-secondary); }
 .board-title h2,.overview-head h2,.view-heading h2,.lib-heading h2,.modal-header h2,.reader-heading h2 { font-family: var(--font-ui); letter-spacing: -.02em; }
 .board-title h2 { font-weight: 650; }
 .overview-head h2, .view-heading h2, .lib-heading h2, .modal-header h2, .reader-heading h2 { font-weight: var(--font-semibold); }
@@ -68,14 +68,8 @@
 .board-saved::before { background: #527a65; }
 #open-reader { border: 1px solid #cfd6e1; background: #f8fafc; color: #43536d; border-radius: var(--radius-control); padding: var(--space-4) var(--space-8); font-size: var(--text-xs); line-height: 18px; }
 #open-reader .ui-glyph { width: 15px; height: 15px; }
-.board-pagebar { min-height: 38px; padding: 4px 9px; column-gap: 4px; color: #eff3fa; background: #3c4a66; border: 1px solid #3b4863; border-radius: 9px 9px 0 0; }
 .board-pagebar select { min-width: 0; max-width: 55%; color: #fff; font-size: 12px; font-weight: 500; background: transparent; text-overflow: ellipsis; }
 .board-pagebar option,.board-pagebar optgroup { background: #fff; color: var(--text); }
-.board-pagebar .icon-button { color: #e6ebf6; width: 27px; height: 27px; }
-.board-pagebar button:hover:enabled { background: #ffffff24; }
-.board-pagebar .turn-label { color: #e3eeed; background: #ffffff12; border-radius: 5px; padding: 3px 6px; font-size: 11px; }
-.board-pagebar .turn-label.teacher-turn { background: #5d6e94; }
-.board-viewport { border-color: #d3dbe6; }
 .board-toolbar { margin: 0; padding: 8px 9px; border-color: var(--border-subtle); border-top: 1px solid var(--border-subtle); border-radius: 0 0 9px 9px; background: var(--paper); }
 .board-footnote { margin: 7px 2px 0; font-size: 10px; }
 .board-tool.active { background: #e3e8f7; }

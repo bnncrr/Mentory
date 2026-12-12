@@ -40,13 +40,16 @@ try {
   const initial = await width();
   const bounds = async selector => page.locator(selector).boundingBox();
   const header = await bounds('.board-pagebar'), expand = await bounds('#board-expand');
-  const tools = await bounds('.board-toolbar'), composer = await bounds('#composer');
+  const tools = await bounds('.board-toolbar'), panel = await bounds('#board-panel');
   const view = await viewport.boundingBox();
   assert.equal(header.height,52);
+  assert.equal(header.y,panel.y);
+  assert.equal(view.x,panel.x);
+  assert.equal(view.width,panel.width);
   assert.ok(expand.y>=header.y && expand.y+expand.height<=header.y+header.height);
   assert.ok(Math.abs(header.y+header.height-view.y)<1);
   assert.ok(Math.abs(view.y+view.height-tools.y)<1 && Math.abs(view.width-tools.width)<1);
-  assert.ok(Math.abs(composer.y+composer.height-tools.y-tools.height)<1);
+  assert.ok(Math.abs(panel.y+panel.height-tools.y-tools.height)<1);
   for(const swatch of await page.locator('#pen-colors button').all()){
     await swatch.click();
     const {dot,ring}=await swatch.evaluate(node=>{

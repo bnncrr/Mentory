@@ -363,25 +363,24 @@ body {
 
 /* Split desktop only. Open files keep their own row above the board controls.
    The canvas and its scrolling viewport retain their original coordinate system. */
-@media (min-width:1200px) and (pointer:fine) {
-  #workspace[data-layout="split-board"]:not([data-compact-course]) > #board-panel:not(.reading,.video-classroom,.course-video-gallery,[hidden]) {
+#workspace:is([data-layout], [data-compact-course]) > #board-panel:not(.reading,.video-classroom,.course-video-gallery,[hidden]) {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
     grid-template-rows:auto auto auto minmax(0,1fr) auto;
-    padding:20px 20px 22px;
+    padding:0; background:var(--paper);
 
     .board-topbar { display:contents; }
-    .reader-file-row { grid-area:1/1/2/-1; padding-bottom:8px; }
+    .reader-file-row { display:none; }
     .board-pagebar, .board-top-actions {
       align-self:stretch; min-height:52px; padding-block:6px; background:var(--paper);
-      border:1px solid var(--border-subtle); border-bottom:0;
+      border:0; border-bottom:1px solid var(--border-subtle);
     }
     .board-pagebar {
-      grid-area:2/1; min-width:0; border-radius:16px 0 0 0; border-right:0;
+      grid-area:2/1; min-width:0; border-radius:0;
       gap:6px; padding-inline:22px 10px;
     }
     .board-top-actions {
-      grid-area:2/2; border-radius:0 16px 0 0; border-left:0; padding-inline:0 10px; gap:6px;
+      grid-area:2/2; border-radius:0; padding-inline:0 10px; gap:6px;
     }
     .board-top-actions::before { content:""; height:17px; width:1px; background:var(--border-subtle); }
     #board-expand .ui-glyph { width:17px; height:17px; }
@@ -389,13 +388,14 @@ body {
     #new-page { color:var(--accent); width:36px; height:36px; border-radius:10px; flex:none; }
     #turn-label { font-size:13px; display:flex; align-items:center; gap:7px; }
     #turn-label:not(.teacher-turn)::before { content:""; width:6px; height:6px; background:var(--accent-vivid); border-radius:50%; }
+    @container teaching (width < 500px) { #turn-label:not(.teacher-turn) { display:none; } }
     #board-drafts { grid-area:3/1/4/-1; }
     #board-viewport { grid-area:4/1/5/-1; min-width:0; }
 
     .board-toolbar {
-      grid-area:5/1/6/-1; border-radius:0 0 16px 16px; border-top:0;
+      grid-area:5/1/6/-1; border-radius:0; border:0; border-top:1px solid var(--border-subtle);
       width:100%; margin:0; background:var(--paper); padding:10px 16px;
-      box-shadow:0 8px 16px -10px rgb(57 69 146 / 10%);
+      box-shadow:none; padding-bottom:max(10px,env(safe-area-inset-bottom));
     }
     .tool-group { gap:2px; }
     .tool-divider { height:18px; margin:0 9px; background:var(--border-subtle); }
@@ -426,4 +426,14 @@ body {
       .board-toolbar { padding:4px; }
     }
   }
+
+.board-editor {
+  position:fixed; inset:auto; margin:0; padding:10px; width:min(290px, 95vw);
+  border:1px solid var(--border-subtle); border-radius:var(--radius-control);
+  color:var(--text); background:var(--paper); box-shadow:var(--shadow-menu);
 }
+.board-editor :is(textarea,input) {
+  display:block; width:100%; padding:6px; margin-bottom:8px; font:inherit;
+  border:1px solid var(--border); border-radius:6px; resize:vertical;
+}
+.board-editor footer { display:flex; justify-content:flex-end; gap:6px; }
