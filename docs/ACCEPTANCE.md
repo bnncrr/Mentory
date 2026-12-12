@@ -13,6 +13,10 @@
 
 ## 现行检查
 
+运行 `node --test tests/workspace-route.test.mjs`，核对含斜杠、问号、百分号和中文的路径段与查询参数往返，以及标签页和工作区隔离。用 `node tests/navigation-browser.mjs` 在 Chromium 从课程群打开资料库，刷新并核对群聊来源，翻到合成 PDF 的第二页，与本课私教共读并引用选区。缺连接时进入设置，切换分区后返回，再前进、刷新、后退，核实原输入、引用、物理页和唯一高亮。换课检查旧草稿和引用不可见。扣住学习记录读取，切到安排再回到同一记录地址，放行旧结果，核对取消信号与新列表。向历史注入其他工作区标识并刷新，返回设置的默认上级。
+
+用 `node tests/independent-video-browser.mjs` 在 Chromium 与 Firefox 复验独立入口、同课分栏、跨课切换和版本选择。用 `node tests/ui-controls-browser.mjs` 检查视频列表迟到、六个文件页签和窄屏面板切换。迟到场景故意让测试端在收到取消信号后仍交付响应，分别检查客户端发出取消和拒绝覆盖新画面。
+
 在仓库外的独立磁盘目录设置 `TMPDIR`，使用独立临时学习空间和随机回环端口。模型诊断只用协议替身，Ollama 标签和环境变量白名单使用合成输入。
 
 - 运行 `node --test tests/model-providers.test.mjs tests/connections.test.mjs tests/model-selection.test.mjs tests/credential-consent.test.mjs`，核对预设、凭据范围、并发备用保存、在途保护、重启与授权、模型选择和四协议诊断。用模拟服务收到的请求逐项核对固定文本、缺少工具和课堂数据、首字和终态。超时、鉴权及额度错误只显示安全提示。
