@@ -106,9 +106,10 @@ async function readReference(id,crop) {
     await page.mouse.down();
     await page.mouse.move(box.x+box.width*.62,box.y+box.height*.54,{steps:6});
     await page.mouse.up();
+    await page.locator('[data-reader-drawer]').click();
     await page.getByRole('button',{name:'引用框选区域',exact:true}).waitFor();
     await page.locator('[data-reader-note]').fill(referenceComment);
-  }
+  }else await page.locator('[data-reader-drawer]').click();
   await page.locator('[data-reader-add]').click();
   await page.locator('#attachment-tray [data-draft-ref]').waitFor();
 }

@@ -295,23 +295,20 @@ try {
       await assertMode('open-reader');
     }
     const last=files.at(-1),note=page.locator('[data-reader-note]');
+    await page.locator('[data-reader-drawer]').click();
     await note.fill('原文件中的未发送批注');
     const tab=page.locator('[role=tab][aria-selected=true]');
     assert.equal(await tab.textContent(),last.name);
     assert.equal(await tab.getAttribute('title'),last.name);
     const tablist=page.getByRole('tablist',{name:'打开的课堂文件'});
-    assert.equal(await tablist.getByRole('tab').count(),screen.width===1440?3:1);
+    assert.equal(await tablist.getByRole('tab').count(),files.length);
     const modes=page.locator('#course-modes button:not([hidden]):not(#mobile-chat)');
     assert.equal(await modes.count(),3);
     for(const mode of await modes.all())assert.ok(await inViewport(mode));
     assert.ok((await tablist.boundingBox()).y>(await modes.first().boundingBox()).y);
     await screenshot(page,'six-file-tabs',screen.width);
-    const more=page.getByText('更多文件',{exact:true});
-    await more.click();
-    const overflow=page.locator('.reader-overflow [data-reader-overflow]');
-    assert.equal(await overflow.count(),screen.width===1440?3:5);
-    assert.ok(await inViewport(overflow.first()));
-    await more.press('Escape');
+    assert.equal(await page.locator('[data-reader-tab]').count(),files.length);
+    assert.ok(await page.locator('#tutor-reader .reader-file-tabs').evaluate(el=>el.scrollWidth>el.clientWidth));
     await page.locator('#open-course-video').click();
     await page.locator('#course-video-library .course-video-card').first().click();
     await page.locator('#video-classroom iframe').waitFor();
@@ -323,7 +320,7 @@ try {
     await page.locator('#board-viewport:visible').waitFor();
     await assertMode('');
     await reader.click();
-    await page.locator('[data-reader-open="'+last.id+'"]').click();
+    await page.locator('[data-reader-tab="'+last.id+'"]').waitFor();
     await page.waitForFunction(()=>document.querySelector('[data-reader-note]')?.value==='原文件中的未发送批注');
     await assertMode('open-reader');
     assert.equal(await tab.textContent(),last.name);
@@ -356,6 +353,7 @@ try {
       await page.locator('[data-reader-sheet] pre').waitFor();
     }
     const note=page.locator('[data-reader-note]');
+    await page.locator('[data-reader-drawer]').click();
     await note.fill('课程对话中的未发送批注');
     const revision=store.getBoard(course.teacherId).version;
     const reads=[];
@@ -393,12 +391,8 @@ try {
     await screenshot(page,'course-video-gallery',screen.width);
     await reader.click();
     await page.waitForFunction(()=>document.querySelector('[data-reader-note]')?.value==='课程对话中的未发送批注');
-    const more=page.getByText('更多文件',{exact:true});
-    await more.click();
-    const overflow=page.locator('.reader-overflow [data-reader-overflow]');
-    assert.equal(await overflow.count(),screen.width===1440?3:5);
-    assert.ok(await inViewport(overflow.first()));
-    await more.press('Escape');
+    assert.equal(await page.locator('[data-reader-tab]').count(),files.length);
+    assert.ok(await page.locator('#tutor-reader .reader-file-tabs').evaluate(el=>el.scrollWidth>el.clientWidth));
     await page.locator('[data-reader-tab="'+files.at(-1).id+'"]').click();
     await page.waitForFunction(()=>document.querySelector('[data-reader-note]')?.value==='课程对话中的未发送批注');
     assert.equal(await gallery.count(),0);

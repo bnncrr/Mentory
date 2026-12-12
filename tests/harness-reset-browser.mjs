@@ -156,8 +156,12 @@ try{
     await page.locator('[data-reader-open="'+material.id+'"]').first().click();
     if(fixture.page){
       for(let openedPage=1;openedPage<fixture.page;openedPage++)await page.getByRole('button',{name:'下一页',exact:true}).click();
+      await page.locator('[data-reader-drawer]').click();
       await page.getByRole('button',{name:'引用本页',exact:true}).click();
-    }else await page.getByRole('button',{name:'引用整份文件',exact:true}).click();
+    }else {
+      await page.locator('[data-reader-drawer]').click();
+      await page.getByRole('button',{name:'引用整份文件',exact:true}).click();
+    }
     await page.locator('[data-draft-ref]').waitFor();
     await page.locator('[data-reader-close]').click();
     const first=await clickSend('请从我引用的材料写出判断。',[

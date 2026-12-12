@@ -181,6 +181,7 @@ test('班主任原消息交接一件附件，课内原生文件进入本课资�
   const button = page.locator('[data-reader-open="'+rows[0].id+'"]').first();
   await button.click();
   await page.locator('[data-reader-sheet]').getByText(text,{exact:false}).waitFor();
+  await page.locator('[data-reader-drawer]').click();
   await page.getByRole('button',{name:'引用整份文件',exact:true}).click();
   const cited = await send('我们看一下我引用的观察记录。');
   const [reference] = app.store.getMessage(course.teacherId,cited.id).references;

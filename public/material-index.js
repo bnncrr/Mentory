@@ -92,3 +92,18 @@ export function normalizeDirectory(value) {
     throw Object.assign(new Error('目录名应为 1 至 180 个字符，层级之间用 / 分开。'),{status:400});
   return parts.join('/');
 }
+
+// Resolve only registered locations. Equal names or bytes do not identify a file.
+export function physicalPage(url) {
+  const value=new URLSearchParams(url.hash.slice(1)).get('page');
+  return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : undefined;
+}
+export function linkedMaterial(files,url) {
+  const matches=path=>{
+    if(!path)return false;
+    const address=new URL(path,url.origin);
+    return address.origin===url.origin && address.pathname===url.pathname;
+  };
+  return files.find(file=>matches(file.url) || file.sourceUrls?.some(matches) ||
+    file.locations?.some(place=>matches(place.url)));
+}

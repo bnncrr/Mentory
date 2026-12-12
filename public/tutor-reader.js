@@ -3,7 +3,7 @@ import {showcase, showcaseMedia} from './showcase-mode.js';
 import {escapeHtml as esc, omitReadingMarkers} from './text-utils.js';
 import {renderMarkdown} from './markdown.js';
 import {directoryRows, directoryCrumbs} from './tutor-reader-directory.js';
-import {directoryEntries} from './material-index.js';
+import {directoryEntries,linkedMaterial,physicalPage} from './material-index.js';
 
 export const citationLabel = ref => ref.name+(ref.page ? ' · 第 '+ref.page+' 页' : ref.offset!=null ? ' · 字符 '+(ref.offset+1)+' 起' : '')+(ref.region?' · 框选区域':'');
 const sameRef=(a,b)=>a.materialId===b.materialId&&a.page===b.page&&a.offset===b.offset&&(a.quote||'')===(b.quote||'')&&(a.quoteStart??null)===(b.quoteStart??null)&&(a.comment||'')===(b.comment||'')&&JSON.stringify(a.region)===JSON.stringify(b.region);
@@ -25,8 +25,9 @@ export function renderReadingMarkdown(text,base) {
 export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course,teacherId,locked,toast,refresh,onDraft,onQuote,openFileLibrary,uploadAdvisorFile,openAdvisorDocument}) {
   const panel=document.querySelector('#tutor-reader'), toggle=document.querySelector('#open-reader');
   const board=panel.closest('#board-panel'), fileRow=board.querySelector('.reader-file-row');
-  const rail=fileRow.querySelector('.reader-file-tabs'), more=fileRow.querySelector('.reader-file-more');
-  const overflow=more.querySelector('.reader-overflow'), moreToggle=more.querySelector('summary');
+  const rail=fileRow.querySelector('.reader-file-tabs');
+  const body=panel.querySelector('.reader-body'), expand=board.querySelector('#board-expand');
+  const boardActions=expand.parentElement;
   const boardTab=document.querySelector('[data-reader-close]');
   const groupFiles=document.querySelector('#group-files');
   const directory='@directory';
@@ -35,7 +36,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   let drawing=false, drag=null, listing=null, directoryTicket=0, catalogVersion='';
   // A citation reuses the tab label while keeping the file's working position and drafts separate.
   let preview=null,currentPreview=null,suspended='';
-  let tabLimit=1;
+  let lastFile='', zoom=100;
   const current=()=>tabs.find(t=>t.id===selected);
   const reading=()=>currentPreview||current();
   const downloadOnly=()=>data?.kind==='binary' && data.archiveDownload===true && Boolean(reading()?.originalAttachment);
@@ -43,18 +44,18 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   const workKey=()=>workspaceKey('reading-tabs.'+draftOwner);
   function persist() {
     if(!draftOwner)return;
-    try{localStorage.setItem(workKey(),JSON.stringify({active,tabs,directoryPath,preview,...(suspended&&{suspended})}));}catch{}
+    try{localStorage.setItem(workKey(),JSON.stringify({active,lastFile,tabs,directoryPath,preview,...(suspended&&{suspended})}));}catch{}
   }
   function syncDraft() {try{if(draftOwner)localStorage.setItem(key(draftOwner),JSON.stringify(refs));}catch{}onDraft();}
   function tabBar() {
     const boardLabel=isAdvisor()?'返回总览':isGroup()?'返回群聊':'学习黑板';
     boardTab.title=boardLabel;boardTab.setAttribute('aria-label',boardLabel);boardTab.querySelector('span').textContent=boardLabel;
     toggle.setAttribute('aria-expanded',String(active===directory));
-    fileRow.hidden=!tabs.length;
+    fileRow.querySelector('[data-reader-directory]').hidden=active===directory;
+    (active?fileRow:boardActions).append(expand);
     const focused=fileRow.contains(document.activeElement)?document.activeElement.dataset:null;
     const activeFile=active&&active!==directory?active:null;
     const priority=tabs.find(tab=>tab.id===(activeFile||suspended));
-    const shown=new Set((priority?[priority,...tabs.filter(tab=>tab!==priority)]:tabs).slice(0,tabLimit));
     const focusable=priority?.id||tabs[0]?.id;
     if(activeFile){
       panel.setAttribute('role','tabpanel');
@@ -73,29 +74,20 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       }
       return t.name+(suffix?' · '+suffix:'');
     };
-    rail.innerHTML=tabs.filter(t=>shown.has(t)).map(t=>{
+    rail.innerHTML=tabs.map(t=>{
       const label=labelFor(t);
       return `<span role="presentation" class="reader-tab${activeFile===t.id?' current':''}"><button type="button" role="tab" id="classroom-file-${esc(encodeURIComponent(t.id))}" data-reader-tab="${esc(t.id)}" title="${esc(t.path||t.name)}" aria-controls="tutor-reader" aria-selected="${activeFile===t.id}" tabindex="${focusable===t.id?0:-1}">${esc(label)}</button><button type="button" data-reader-dismiss="${esc(t.id)}" aria-label="关闭 ${esc(label)}" tabindex="${focusable===t.id?0:-1}">×</button></span>`;
     }).join('');
-    const hidden=tabs.filter(tab=>!shown.has(tab));
-    more.hidden=!hidden.length;
-    if(more.hidden)more.open=false;
-    overflow.innerHTML=hidden.map(t=>{
-      const label=labelFor(t);
-      return `<div class="reader-overflow-item"><button type="button" class="ui-menu-item" data-reader-overflow="${esc(t.id)}" title="${esc(t.path||t.name)}"><span>${esc(label)}</span></button><button type="button" class="ui-menu-item" data-reader-dismiss="${esc(t.id)}" aria-label="关闭 ${esc(label)}">×</button></div>`;
-    }).join('');
-    if(focused?.readerTab || focused?.readerDismiss || focused?.readerOverflow){
-      const id=focused.readerTab||focused.readerDismiss||focused.readerOverflow;
+    if(focused?.readerTab || focused?.readerDismiss){
       const key=focused.readerDismiss?'readerDismiss':'readerTab';
-      const replacement=[...rail.querySelectorAll('button')].find(button=>button.dataset[key]===id) ??
-        (more.open?[...overflow.querySelectorAll('button')].find(button=>button.dataset[focused.readerDismiss?'readerDismiss':'readerOverflow']===id):null);
-      (replacement||(!more.hidden?moreToggle:null))?.focus({preventScroll:true});
+      [...rail.querySelectorAll('button')].find(button=>button.dataset[key]===focused[key])?.focus({preventScroll:true});
     }
     const visible=rail.querySelector('.current');
     if(visible)rail.scrollLeft+=Math.max(0,visible.getBoundingClientRect().right-rail.getBoundingClientRect().right)+Math.min(0,visible.getBoundingClientRect().left-rail.getBoundingClientRect().left);
   }
   function setSurface(next) {
     globalThis.CSS?.highlights?.delete('reader-passage');
+    if(next && next!==directory)lastFile=next;
     ++sequence;active=next;selected=next===directory?'':next;data=null;review=null;currentPreview=null;drawing=false;drag=null;
     panel.hidden=!next;board.classList.toggle('reading',!!next);
     tabBar();persist();onSurface?.(!!next);
@@ -135,8 +127,6 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     }
     if (changed) {
       tabBar(); persist();
-      const heading=panel.querySelector('.reader-document-heading');
-      if (heading && current()) heading.innerHTML=documentHeading(current());
     }
   }
   function sync(enabled) {
@@ -166,6 +156,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     preview=saved.preview?.position&&tabs.some(t=>t.id===saved.preview.id)?saved.preview:null;
     refs=draftOwner?stored(key(draftOwner),[]):[];if(!Array.isArray(refs))refs=[];
     directoryPath=saved.directoryPath||'';
+    lastFile=saved.lastFile||'';
     suspended=saved.suspended||'';
     const previous=tabs.find(t=>t.id===saved.active);
     if(previous) activate(previous);
@@ -222,19 +213,15 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   const advisorDocuments='<section class="reader-space-documents" aria-label="空间文档"><span>空间文档</span><button type="button" data-reader-advisor-document="agreement">AGENTS.md · 全局学习约定</button><button type="button" data-reader-advisor-document="plan">学习安排</button><button type="button" data-reader-advisor-document="memory">MEMORY.md · 长期记忆</button></section>';
   function showDirectory(){
     remember();setSurface(directory);
-    panel.innerHTML=`<div class="reader-directory-heading"><input class="reader-search" type="search" aria-label="${isAdvisor()?'搜索班主任文件':'搜索本课资料'}" placeholder="搜索文件名或目录" value="${esc(search)}">${isAdvisor()&&!showcase?'<button type="button" data-reader-upload>上传文件</button>':''}<button data-reader-library>${showcase?'浏览资料库':'管理资料'}</button></div><nav class="reader-breadcrumb" aria-label="目录位置"></nav>${isAdvisor()&&!showcase?advisorDocuments:''}<div class="reader-directory-list"></div><div data-catalog-status role="status"></div>`;
+    body.innerHTML=`<div class="reader-directory-heading"><input class="reader-search" type="search" aria-label="${isAdvisor()?'搜索班主任文件':'搜索本课资料'}" placeholder="搜索文件名或目录" value="${esc(search)}">${isAdvisor()&&!showcase?'<button type="button" data-reader-upload>上传文件</button>':''}<button data-reader-library>${showcase?'浏览资料库':'管理资料'}</button></div><nav class="reader-breadcrumb" aria-label="目录位置"></nav>${isAdvisor()&&!showcase?advisorDocuments:''}<div class="reader-directory-list"></div><div data-catalog-status role="status"></div>`;
     void drawDirectoryList();
-  }
-  function documentHeading(t) {
-    return `<h2>${esc(t.name)}</h2>${t.path&&t.path.includes('/')?`<small title="${esc(t.path)}">${esc(t.path.split('/').slice(0,-1).join(' / '))}</small>`:''}`;
   }
   function returnButton() {
     return tabs.some(t=>t.id===currentPreview?.origin?.id)
       ? '<button type="button" data-reader-return>返回刚才阅读的位置</button>' : '';
   }
   function renderShell() {
-    const t=current();
-    panel.innerHTML=`<div class="reader-document-heading">${documentHeading(t)}</div><div class="reader-navigation">${returnButton()}</div><div class="reader-sheet" data-reader-sheet tabindex="0">正在读取…</div><section class="reader-annotation"><blockquote data-reader-quote hidden></blockquote><label>我的批注<textarea data-reader-note disabled rows="2" placeholder="选段、框选图像，或直接写下问题"></textarea></label><div class="reader-note-actions"><button data-reader-save hidden class="secondary-button">保存批注</button><button data-reader-part hidden class="secondary-button"></button><button data-reader-add disabled class="primary-button">引用整份文件</button></div><div data-reader-status role="status"></div><details data-reader-annotations><summary>本份资料的批注</summary><div></div></details></section>`;
+    body.innerHTML=`<div class="reader-navigation">${returnButton()}</div><div class="reader-sheet" data-reader-sheet tabindex="0">正在读取…</div><div class="reader-float" hidden><button data-reader-ask>问老师</button><button data-reader-cite>引用到输入框</button><button data-reader-annotate>存为批注</button></div><section class="reader-annotation" hidden><blockquote data-reader-quote hidden></blockquote><label>我的批注<textarea data-reader-note disabled rows="2" placeholder="选段、框选图像，或直接写下问题"></textarea></label><div class="reader-note-actions"><button data-reader-save hidden class="secondary-button">保存批注</button><button data-reader-part hidden class="secondary-button"></button><button data-reader-add disabled class="primary-button">引用整份文件</button></div><details data-reader-annotations><summary>本份资料的批注</summary><div></div></details></section><div data-reader-status role="status"></div>`;
   }
   function updateActions() {
     const note=panel.querySelector('[data-reader-note]').value.trim();
@@ -245,6 +232,47 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     part.textContent=data.kind==='pdf'?'引用本页':'引用当前段';
     panel.querySelector('[data-reader-save]').hidden=!annotated;
     panel.querySelector('[data-reader-add]').textContent=region?'引用框选区域':quote?'引用选文':note?'引用批注':'引用整份文件';
+  }
+  function hideActions(){
+    const bar=body.querySelector('.reader-float');
+    if(bar)bar.hidden=true;
+  }
+  function selectionActions(rect){
+    if(showcase||!rect||(!quote&&!region))return;
+    const bar=body.querySelector('.reader-float'), bounds=body.getBoundingClientRect();
+    bar.hidden=false;
+    const x=rect.left-bounds.left+(rect.width-bar.offsetWidth)/2;
+    const above=rect.top-bounds.top-bar.offsetHeight-8;
+    bar.style.left=Math.max(0,Math.min(x,bounds.width-bar.offsetWidth))+'px';
+    bar.style.top=Math.max(0,Math.min(above>=0?above:rect.bottom-bounds.top+8,bounds.height-bar.offsetHeight))+'px';
+  }
+  function toggleNotes(open){
+    const drawer=body.querySelector('.reader-annotation');
+    if(!drawer)return;
+    hideActions();
+    drawer.hidden=!open;
+    body.querySelector('[data-reader-drawer]')?.setAttribute('aria-expanded',String(open));
+    if(open&&!showcase)drawer.querySelector('textarea').focus({preventScroll:true});
+  }
+  function resizePage(value){
+    const sheet=body.querySelector('[data-reader-sheet]'), surface=sheet.querySelector('.reader-region-surface');
+    if(!surface)return;
+    hideActions();
+    const ratio=value/zoom;
+    const x=sheet.scrollLeft+sheet.clientWidth/2,y=sheet.scrollTop+sheet.clientHeight/2;
+    reading().zoom=zoom=value;
+    surface.style.width=zoom+'%';
+    const center=()=>{
+      sheet.scrollLeft=x*ratio-sheet.clientWidth/2;
+      sheet.scrollTop=y*ratio-sheet.clientHeight/2;
+    };
+    if(surface.getAnimations().length)surface.ontransitionend=center;
+    else center();
+    const output=body.querySelector('[data-reader-percent]');
+    output.textContent=zoom+'%';
+    body.querySelector('[data-reader-zoom="-1"]').disabled=zoom<=50;
+    body.querySelector('[data-reader-zoom="1"]').disabled=zoom>=300;
+    remember();
   }
   function captureQuote() {
     const sel=getSelection(),sheet=panel.querySelector('[data-reader-sheet]');
@@ -260,9 +288,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     const start=bound(range.startContainer,range.startOffset), end=bound(range.endContainer,range.endOffset);
     const picked=start!=null&&end!=null?data.text.slice(start,end):sel.toString();
     const nextQuote=picked.trim(),nextStart=start==null?null:start+picked.length-picked.trimStart().length;
-    if(nextQuote===quote&&nextStart===quoteStart&&!region)return;
+    if(nextQuote===quote&&nextStart===quoteStart&&!region){selectionActions(range.getBoundingClientRect());return;}
     quote=nextQuote;quoteStart=nextStart;
-    region=null;showRegion();showQuote();remember();
+    region=null;showRegion();showQuote();remember();selectionActions(range.getBoundingClientRect());
   }
   function highlightQuote() {
     const sheet=panel.querySelector('[data-reader-sheet]');
@@ -307,7 +335,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       ? `<a href="${esc(staticOriginal+(data.kind==='pdf'?'#page='+position.page:''))}" target="_blank" rel="noopener noreferrer">打开原件 ↗</a><a href="${esc(staticOriginal)}" download="${esc(current().name)}">下载原件</a>` : '') : downloadOnly()
       ? `<a href="${esc(source.originalAttachment)}" download>下载原件</a>`
       : `<a href="${esc((source.originalAttachment || source.url || data.image) + (data.kind==='pdf'?'#page='+position.page:''))}" target="_blank" rel="noopener noreferrer">打开原件 ↗</a>`;
-    navigation.innerHTML=`${returnButton()}${loc}${selectArea}${originalLink}`;
+    const tools=selectArea?`<button data-reader-zoom="-1" aria-label="缩小资料" ${zoom<=50?'disabled':''}>−</button><span data-reader-percent>${zoom}%</span><button data-reader-zoom="1" aria-label="放大资料" ${zoom>=300?'disabled':''}>+</button><button data-reader-zoom="0">适应</button>`:'';
+    const drawer=downloadOnly()?'':`<button data-reader-drawer aria-expanded="${!body.querySelector('.reader-annotation').hidden}">批注</button>`;
+    navigation.innerHTML=`<div>${returnButton()}${tools}</div><div>${loc}</div><div>${selectArea}${drawer}${originalLink}</div>`;
     if(returnFocused)navigation.querySelector('[data-reader-return]')?.focus({preventScroll:true});
   }
   function display(locate=false) {
@@ -325,6 +355,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     else if(data.kind==='markdown'&&!raw){const article=document.createElement('article');article.className='message-content';article.append(renderReadingMarkdown(data.text,reading().sourceUrl||data.baseUrl));sheet.append(article);}
     else if(data.kind==='binary')sheet.textContent='当前格式可打开原件阅读，并将资料引用到提问。';
     else {const pre=document.createElement('pre');pre.textContent=data.text;sheet.append(pre);}
+    const surface=sheet.querySelector('.reader-region-surface');
+    if(surface)surface.style.width=zoom+'%';
+    sheet.onscroll=hideActions;
     const saved=review||reading().pages?.[locationKey()];
     sheet.scrollTop=saved?.scroll||0;sheet.scrollLeft=saved?.scrollX||0;
     quote=saved?.quote||'';quoteStart=saved?.quoteStart??null;region=saved?.region||null;showQuote();showRegion();
@@ -344,8 +377,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   }
   async function load(nextId,next,{recalled,historical,locate=Boolean(recalled)}={}) {
     remember();setSurface(nextId);currentPreview=historical||null;position=next;const t=reading(),ticket=sequence;
+    zoom=Math.min(300,Math.max(50,Number(t.zoom)||100));
     t.position=position;raw=!!t.raw;quote='';quoteStart=null;region=null;
-    if(recalled)review={quote:recalled.quote,quoteStart:recalled.quoteStart,comment:recalled.comment,
+    if(recalled && (recalled.materialId||recalled.quote||recalled.comment||recalled.region))review={quote:recalled.quote,quoteStart:recalled.quoteStart,comment:recalled.comment,
       region:recalled.region,scroll:recalled.scroll,scrollX:recalled.scrollX};
     persist();renderShell();
     try {
@@ -446,13 +480,29 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     if(r.width*rect.width>=4&&r.height*rect.height>=4){region=r;quote='';quoteStart=null;drawing=false;}
     else region=drag.previous;
     drag=null;showRegion();showQuote();navLine();remember();
+    selectionActions(panel.querySelector('.reader-area')?.getBoundingClientRect());
   });
   function cancelDrag(){if(drag)region=drag.previous;drag=null;drawing=false;showRegion();if(data)navLine();}
   panel.addEventListener('pointercancel',cancelDrag);
-  panel.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawing)cancelDrag();});
+  panel.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      hideActions();
+      if(drawing)cancelDrag();
+      else toggleNotes(false);
+      e.stopPropagation();
+    }
+    if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!data||e.target.closest('input,textarea,[role=tablist]'))return;
+    const key={ArrowLeft:'prev',ArrowRight:'next'}[e.key];
+    if(!key)return;
+    const button=body.querySelector('[data-reader-'+key+']:enabled');
+    if(button){e.preventDefault();button.click();body.querySelector('[data-reader-sheet]')?.focus({preventScroll:true});}
+  });
+  panel.addEventListener('pointerdown',event=>{
+    if(!event.target.closest('.reader-float'))hideActions();
+  });
   function citation(partOnly=false) {
     if(downloadOnly())return null;
-    captureQuote();
+    captureQuote();hideActions();
     if(!data||!current())return null;
     const comment=panel.querySelector('[data-reader-note]').value.trim();
     if(!partOnly&&!quote&&!region&&!comment)return {scope:'file',materialId:selected,name:current().name};
@@ -475,11 +525,10 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       const url=link.href;
       if(url&&new URL(url).origin===location.origin&&new URL(url).pathname.startsWith('/files/')) {
         // Inline figures and relative links open beside the source that led to them.
-        const courseData=course(), pathname=new URL(url).pathname;
-        const pointsHere=link=>link && new URL(link,location.origin).pathname===pathname;
-        const documents=directoryEntries(courseData);
-        const document=documents.find(f=>pointsHere(f.url)||f.sourceUrls.some(pointsHere));
-        if(document){e.preventDefault();open(document.id,null,{...document,sourceUrl:pathname});return;}
+        const courseData=course(),address=new URL(url),pathname=address.pathname;
+        const page=physicalPage(address);
+        const document=linkedMaterial(directoryEntries(courseData),address);
+        if(document){e.preventDefault();open(document.id,page?{page}:null,{...document,sourceUrl:pathname});return;}
         const parts=pathname.split('/').map(decodeURIComponent);
         const collection=parts[4]==='source-collections' && [...courseData.collections||[],...courseData.collectionHistory||[]].find(c=>c.id===parts[5]);
         if(!collection)return;
@@ -487,11 +536,11 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
         try {
           const manifest=await api('/api/materials/collection?'+new URLSearchParams({courseId:owner,id:collection.id}));
           if(ticket!==sequence)return;
-          const entry=directoryEntries(courseData,[manifest]).find(f=>pointsHere(f.url));
-          if(entry){open(entry.id,null,entry);return;}
+          const entry=linkedMaterial(directoryEntries(courseData,[manifest]),address);
+          if(entry){open(entry.id,page?{page}:null,entry);return;}
           // Archived figures keep their original address in the document.
           const original=manifest.files.find(f=>f.relative===parts.slice(6).join('/')&&f.materialId);
-          if(original){open(original.materialId,null,{id:original.materialId,name:parts.at(-1),path:original.relative,url:pathname,sourceUrl:pathname});return;}
+          if(original){open(original.materialId,page?{page}:null,{id:original.materialId,name:parts.at(-1),path:original.relative,url:pathname,sourceUrl:pathname});return;}
           window.open(url,'_blank','noopener');
         }catch(error){if(ticket===sequence)messageArea(error);}
         return;
@@ -499,6 +548,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     }
     const button=e.target.closest('button');if(!button)return;
     const tags=button.dataset;
+    if('readerDirectory' in tags){showDirectory();return;}
     if('readerFolder' in tags){directoryPath=tags.readerFolder;search='';panel.querySelector('.reader-search').value='';drawDirectoryList();persist();return;}
     if('readerMore' in tags){void drawDirectoryList(true);return;}
     if('readerRetry' in tags){void drawDirectoryList();return;}
@@ -509,14 +559,18 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     if(tags.readerAdvisorDocument){void openAdvisorDocument(tags.readerAdvisorDocument).catch(toast);return;}
     if('readerLibrary' in tags){close();openFileLibrary(directoryPath);return;}
     if(!data)return;
+    if('readerDrawer' in tags){toggleNotes(body.querySelector('.reader-annotation').hidden);return;}
+    if('readerZoom' in tags){resizePage(Number(tags.readerZoom)?zoom+Number(tags.readerZoom)*10:100);return;}
     if('readerRegion' in tags){drawing=!drawing;showRegion();navLine();if(drawing)getSelection()?.removeAllRanges();if(drawing)messageArea('在图或原页上拖动，圈出要讨论的区域。');return;}
     if('readerRaw' in tags){remember();raw=!raw;display();return;}
     if('readerUnselect' in tags){quote='';quoteStart=null;region=null;showRegion();getSelection()?.removeAllRanges();showQuote();remember();return;}
     if('readerNext' in tags||'readerPrev' in tags){const forward='readerNext' in tags;load(selected,data.kind==='pdf'?{page:data.page+(forward?1:-1),offset:0}:{page:1,offset:forward?data.next:data.previous},{historical:currentPreview});return;}
     if(tags.readerRecall){const n=(course().annotations||[]).find(n=>n.id===tags.readerRecall);if(n)open(n.materialId,n);return;}
-    if('readerSave' in tags || 'readerAdd' in tags || 'readerPart' in tags){
+    const floating=button.closest('.reader-float');
+    if(floating){if(showcase)return;hideActions();}
+    if(floating || 'readerSave' in tags || 'readerAdd' in tags || 'readerPart' in tags){
       const ref=citation('readerPart' in tags);if(!ref)return;
-      if('readerSave' in tags){
+      if('readerSave' in tags || 'readerAnnotate' in tags){
         if(!ref.comment&&!ref.quote&&!ref.region){messageArea('先写下批注，或选中一段原文。');return;}
         const savedTeacher=draftOwner;
         button.disabled=true;
@@ -524,7 +578,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       }else{
         if(locked()){messageArea('本轮辅导结束后可以引用到下一条提问。');return;}
         if(!refs.some(r=>sameRef(r,ref))){refs.push(ref);syncDraft();}
-        onQuote();messageArea('已放入输入框。');
+        onQuote('readerAsk' in tags);messageArea('已放入输入框。');
       }
     }
   });
@@ -550,33 +604,10 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     if(!active && suspended && board.matches('.video-classroom,.course-video-gallery')){
       resume();onOpen?.();return;
     }
+    if(!active && tabs.length){activate(tabs.find(t=>t.id===lastFile)||tabs.at(-1));onOpen?.();return;}
     open();
   };
-  overflow.onclick=event=>{
-    const control=event.target.closest('button');
-    if(!control)return;
-    if(control.dataset.readerDismiss){dismiss(control.dataset.readerDismiss);return;}
-    more.open=false;
-    open(control.dataset.readerOverflow);
-  };
-  more.addEventListener('keydown',event=>{
-    if(event.key==='Escape' && more.open){event.preventDefault();more.open=false;moreToggle.focus();}
-  });
-  document.addEventListener('click',event=>{
-    if(more.open && !more.contains(event.target))more.open=false;
-  });
   window.addEventListener('pagehide',remember);
-  const bar=fileRow.closest('.board-topbar');
-  const measure=()=>{
-    const anchor=fileRow.hidden?bar:fileRow;
-    const top=anchor.getBoundingClientRect().bottom-board.getBoundingClientRect().top;
-    if(top>0)board.style.setProperty('--reader-top',top+'px');
-    const limit=innerWidth>800 && board.clientWidth>=500 ? 3 : 1;
-    if(limit!==tabLimit){tabLimit=limit;tabBar();}
-  };
-  const observer=new ResizeObserver(measure);
-  observer.observe(board);observer.observe(bar);observer.observe(fileRow);
-  window.addEventListener('resize',measure);
   return {sync,open,openHistory:(id,ref,originalAttachment,entry)=>open(id,ref,entry,{fromMessage:true,originalAttachment}),
     close,suspend,resume,visible:()=>!panel.hidden,refs:()=>refs,clear(){refs=[];syncDraft();},remove(i){refs.splice(i,1);syncDraft();},
     chips:()=>refs.map((r,i)=>`<span class="attachment-chip reader-chip"><button data-draft-ref="${i}" title="${esc(r.quote||r.comment||r.name)}">引 · ${esc(citationLabel(r))}</button><button data-remove-ref="${i}" aria-label="移除这处资料引用">×</button></span>`).join('')};

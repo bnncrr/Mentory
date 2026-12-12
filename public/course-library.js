@@ -1,10 +1,10 @@
-import {showCopyrightNotice} from './showcase-mode.js';
+import {showcase,showCopyrightNotice} from './showcase-mode.js';
 import { createLibraryReader } from './library-reader.js';
 import { workspaceKey } from './workspace-context.js';
 import { escapeHtml as esc } from './text-utils.js';
 import { renderReadingMarkdown } from './tutor-reader.js';
 import { openCourseProgress } from './learning-notebook.js';
-import { courseFileCount, pathParts, parentDirectory, joinDirectory, withinDirectory } from './material-index.js';
+import { linkedMaterial, physicalPage, courseFileCount, pathParts, parentDirectory, joinDirectory, withinDirectory } from './material-index.js';
 
 const fileKinds = {
   pdf: ['pdf', 'PDF'], doc: ['word', 'DOC'], docx: ['word', 'DOC'],
@@ -439,6 +439,7 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
       add('订正进度','data-correct-progress',()=>openCourseProgress({course:owner,showModal,api,refresh,toast,returnToDocument:returnToFile}));
     }
     if(file.id)options.excerptQuery=new URLSearchParams({courseId:owner?.id||(advisorFile?'advisor':''),id:file.id});
+    if(owner && file.id && !file.directory && !file.redacted && !showcase)add('和私教共读','data-preview-read',(_event,position)=>openReader(owner,file,position.page).catch(handleError));
     if(advisorFile)add('在对话中引用','data-quote-advisor-file',(_event,position)=>openReader(null,file,position.page).catch(handleError));
     options.onLink=value=>{
       const url=new URL(value,location.href);
@@ -456,10 +457,9 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
       const linked=(owner?docs:[agreementFile,planFile]).find(item=>matches(item.url));
       if(linked){preview(linked,{courseDocument:Boolean(owner)});return true;}
       const materials=owner?.materials||snapshot.advisorFiles||records;
-      const material=materials.find(item=>matches(item.url) || item.locations?.some(place=>matches(place.url)));
+      const material=linkedMaterial(materials,url);
       if(!material)return false;
-      const page=Number(new URLSearchParams(url.hash.slice(1)).get('page'));
-      preview(material,{page:Number.isSafeInteger(page) && page>0?page:undefined,baseUrl:url.pathname});
+      preview(material,{page:physicalPage(url),baseUrl:url.pathname});
       return true;
     };
     return options;

@@ -1,3 +1,4 @@
+import {physicalPage} from './material-index.js';
 import { workspaceFetch, workspaceKey } from './workspace-context.js';
 import { renderReadingMarkdown } from './tutor-reader.js';
 
@@ -481,7 +482,7 @@ export function createLibraryReader({api}) {
           try { name = decodeURIComponent(link.pathname.split('/').at(-1)); } catch { return; }
           if (markdownFile.test(name) || textFile.test(name) || imageFile.test(name) || /\.pdf$/i.test(name)) {
             e.preventDefault();
-            const page = new URLSearchParams(link.hash.slice(1)).get('page');
+            const page = physicalPage(link);
             open({name, url:link.pathname+link.search}, {subtitle:options.subtitle,page});
           }
         });

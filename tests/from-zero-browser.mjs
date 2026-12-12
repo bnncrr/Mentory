@@ -353,6 +353,7 @@ async function returnToBoard() {
 }
 async function citePage(courseId,materialId,wantedPage) {
   await openMaterialPage(page,{courseId,materialId,physicalPage:wantedPage});
+  await page.locator('[data-reader-drawer]').click();
   await page.getByRole('button',{name:'引用本页',exact:true}).click();
   await page.locator('[data-draft-ref]').filter({hasText:'第 '+wantedPage+' 页'}).waitFor();
   await returnToBoard();

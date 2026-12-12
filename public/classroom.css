@@ -370,7 +370,6 @@ body {
     padding:0; background:var(--paper);
 
     .board-topbar { display:contents; }
-    .reader-file-row { display:none; }
     .board-pagebar, .board-top-actions {
       align-self:stretch; min-height:52px; padding-block:6px; background:var(--paper);
       border:0; border-bottom:1px solid var(--border-subtle);

@@ -25,7 +25,7 @@ try {
   const pdf=await page.pdf();
   await fs.writeFile(path.join(source,'Assignment.pdf'),pdf);
   await fs.writeFile(path.join(source,'AGENTS.md'),'# Unmodified source agreement');
-  await fs.writeFile(path.join(source,'chapter','text.md'),'# Chapter\n\nRead this source and its figure.\n\n![Associated](images/plot.png)');
+  await fs.writeFile(path.join(source,'chapter','text.md'),'# Chapter\n\nRead this source and its figure. [First physical page](../Assignment.pdf#page=1) [Second physical page](../Assignment.pdf#page=2)\n\n![Associated](images/plot.png)');
   const figure=new PNG({width:160,height:120});
   for(let i=0;i<figure.data.length;i+=4){figure.data[i]=i/4%160;figure.data[i+1]=80;figure.data[i+2]=190;figure.data[i+3]=255;}
   await fs.writeFile(path.join(source,'chapter','images','plot.png'),PNG.sync.write(figure));
@@ -87,13 +87,13 @@ try {
     getSelection().setBaseAndExtent(second,0,second,second.length);
   });
   const quote=touch.locator('[data-reader-quote] span');
-  await quote.filter({hasText:/^Selected$/}).waitFor();
+  await quote.filter({hasText:/^Selected$/}).waitFor({state:'attached'});
   await words.evaluate(layer=>{
     const end=[...layer.querySelectorAll('span')].findLast(word=>word.textContent==='two.').firstChild;
     getSelection().extend(end,end.length);
   });
-  await quote.filter({hasText:/^Selected words from page two\.$/}).waitFor();
-  await touch.getByRole('button',{name:'引用选文'}).tap();
+  await quote.filter({hasText:/^Selected words from page two\.$/}).waitFor({state:'attached'});
+  await touch.locator('[data-reader-cite]').tap();
   await touch.locator('[data-draft-ref]').waitFor();
   assert.equal(await touch.locator('#mobile-chat').getAttribute('aria-pressed'),'true');
   await directory.tap();
@@ -107,15 +107,24 @@ try {
   await page.locator('#open-reader').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('Assignment');
   await page.locator('[data-reader-open="'+id+'"]').first().click();
-  await page.getByRole('button',{name:'下一页'}).click();
+  await page.locator('[data-reader-next]').waitFor();
+  await page.locator('[data-reader-sheet]').focus();
+  await page.keyboard.press('ArrowRight');
   await page.waitForFunction(()=>document.querySelector('[data-reader-page]')?.value==='2'&&document.querySelector('.reader-pdf img')?.naturalWidth>0);
+  assert.ok(await page.locator('.reader-annotation').isHidden());
+  await page.getByRole('button',{name:'放大资料'}).click();
+  assert.equal(await page.locator('[data-reader-percent]').innerText(),'110%');
+  await page.locator('[data-reader-zoom="0"]').click();
+  assert.equal(await page.locator('[data-reader-percent]').innerText(),'100%');
   await page.locator('.reader-text-layer').evaluate(el=>{
     const words=[...el.querySelectorAll('span')];
     const first=words.findLast(w=>w.textContent==='Selected'),last=words.findLast(w=>w.textContent==='two.');
     const range=document.createRange();range.setStart(first.firstChild,0);range.setEnd(last.firstChild,last.textContent.length);
     getSelection().removeAllRanges();getSelection().addRange(range);el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
   });
+  await page.locator('[data-reader-ask]').waitFor();
   assert.equal(await page.locator('[data-reader-quote] span').innerText(),'Selected words from page two.');
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('Why this line?');
   await page.locator('#open-reader').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('');
@@ -126,6 +135,7 @@ try {
   await page.locator('[data-reader-tab="'+id+'"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-reader-page]')?.value==='2');
   assert.equal(await page.locator('[data-reader-note]').inputValue(),'Why this line?');
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-save]').click();
   await page.getByText('批注已保存。',{exact:true}).waitFor();
   await page.locator('[data-reader-add]').click();
@@ -148,6 +158,7 @@ try {
   await page.getByRole('button',{name:'和私教共读 text.md'}).click();
   await page.locator('[data-reader-sheet] article img').waitFor();
   await page.getByRole('heading',{name:'讨论老师'}).waitFor();
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-add]').click();
   assert.equal(await page.locator('#attachment-tray').getByText(/Assignment.pdf/).count(),0);
   await page.locator('[data-teacher="'+a.teacher.id+'"]').click();
@@ -184,7 +195,8 @@ try {
     document.querySelector('.reader-pdf img')?.naturalWidth>0&&
     !document.querySelector('[data-reader-note]')?.disabled,number);
   await page.setViewportSize({width:1440,height:760});
-  await page.locator('[data-reader-tab="'+id+'"]').click();
+  assert.ok(await page.locator('.reader-file-row').isHidden());
+  await page.locator('#open-reader').click();
   await waitPage(2);
   await page.getByRole('button',{name:'上一页',exact:true}).click();
   await waitPage(1);
@@ -192,20 +204,22 @@ try {
     const [first,last]=layer.querySelectorAll('span');
     getSelection().setBaseAndExtent(first.firstChild,0,last.firstChild,last.textContent.length);
   });
-  await page.getByText('Page One',{exact:true}).last().waitFor();
+  await page.getByText('Page One',{exact:true}).last().waitFor({state:'attached'});
   const note=page.locator('[data-reader-note]'),sheet=page.locator('[data-reader-sheet]');
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await note.fill('第 1 页尚未保存的疑问');
   const workScroll=await sheet.evaluate(el=>{el.scrollTop=117;return el.scrollTop;});
   assert.ok(workScroll>0);
   await historicalCitation.click();
   await waitPage(2);
-  await page.getByText('Selected words from page two.',{exact:true}).last().waitFor();
+  await page.getByText('Selected words from page two.',{exact:true}).last().waitFor({state:'attached'});
   assert.equal(Number(await page.locator('.picked-word').first().getAttribute('data-word-start')),pdfPage.text.lastIndexOf('Selected words from page two.'));
   await returnToReading.waitFor();
   assert.equal(await page.locator('[data-reader-tab]').count(),1);
   await page.screenshot({path:path.join(work,'historical-reader-return.png')});
   await page.locator('[data-reader-close]').click();
-  await page.locator('[data-reader-tab="'+id+'"]').click();
+  assert.ok(await page.locator('.reader-file-row').isHidden());
+  await page.locator('#open-reader').click();
   await waitPage(2);
   assert.equal(await note.inputValue(),'Why this line?');
   await page.reload();
@@ -238,12 +252,14 @@ try {
   assert.equal(await returnToReading.count(),0);
   await page.locator('[data-reader-close]').click();
   await page.locator('#open-reader').click();
+  await page.locator('[data-reader-directory]').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('长讲义');
   await page.locator('[data-reader-open="'+longReading.id+'"]').click();
   await page.getByRole('button',{name:'下一段',exact:true}).click();
   await page.getByRole('button',{name:'上一段',exact:true}).waitFor();
   await page.getByRole('button',{name:'选读原文',exact:true}).click();
   await sheet.locator('pre').waitFor();
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   const workingText=await sheet.locator('pre').textContent();
   await note.fill('教材第二段的批注草稿');
   const textScroll=await sheet.evaluate(el=>{el.scrollTop=92;return el.scrollTop;});
@@ -265,6 +281,7 @@ try {
   const illustration=page.locator('[data-reader-sheet] article img');
   await illustration.waitFor();
   assert.equal(await illustration.evaluate(img=>img.decode().then(()=>img.naturalWidth)),160);
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   const mobile=await page.evaluate(()=>{
     const r=document.querySelector('#tutor-reader').getBoundingClientRect(),sheet=document.querySelector('[data-reader-sheet]').getBoundingClientRect(),actions=document.querySelector('[data-reader-add]').getBoundingClientRect();
     return {left:r.left,right:r.right,width:innerWidth,pageWidth:document.documentElement.scrollWidth,sheet:sheet.height,actionsTop:actions.top,actionsBottom:actions.bottom,height:innerHeight};
@@ -276,6 +293,7 @@ try {
   await page.locator('[data-reader-close]').click();
   assert.equal(await page.locator('#tutor-reader').isVisible(),false);
   await page.locator('#open-reader').click();
+  await page.locator('[data-reader-directory]').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('Assignment');
   await page.locator('[data-reader-open="'+id+'"]').first().click();
   await page.waitForFunction(()=>document.querySelector('.reader-pdf img')?.naturalWidth>0);
@@ -295,14 +313,16 @@ try {
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('text.md');
   await page.getByRole('button',{name:/text.md lessons/}).click();
   await page.locator('[data-reader-sheet] article img').click();
-  await page.locator('.reader-document-heading h2').filter({hasText:'plot.png'}).waitFor();
+  await page.locator('.reader-tab.current [data-reader-tab]').filter({hasText:'plot.png'}).waitFor();
   const surface=page.locator('.reader-region-surface');
   await page.waitForFunction(()=>document.querySelector('.reader-region-surface img')?.naturalWidth===160);
   await page.getByRole('button',{name:'框选区域',exact:true}).click();
   const rect=await surface.boundingBox(), x=rect.x+rect.width*.19, y=rect.y+rect.height*.22;
   await page.mouse.move(x,y);await page.mouse.down();
   await page.mouse.move(x+rect.width*.4,y+rect.height*.35,{steps:5});await page.mouse.up();
-  await page.locator('[data-reader-quote]').filter({hasText:'已框选图像区域'}).waitFor();
+  await page.locator('[data-reader-annotate]').waitFor();
+  await page.locator('[data-reader-quote]').filter({hasText:'已框选图像区域'}).waitFor({state:'attached'});
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('比较框内两条曲线。');
   await page.locator('[data-reader-add]').click();
   assert.equal(await page.locator('#mobile-chat').getAttribute('aria-pressed'),'true');
@@ -312,6 +332,7 @@ try {
   const firstArea=await page.locator('.reader-area').getAttribute('style');
   await page.getByRole('button',{name:'框选区域',exact:true}).click();
   await page.mouse.move(x+10,y+10);await page.mouse.down();await page.mouse.move(x+40,y+40);await page.mouse.up();
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('第二处选区');
   await page.locator('[data-reader-add]').click();
   await page.locator('#mobile-jump').click();
@@ -320,6 +341,7 @@ try {
   await page.locator('[data-entry-path$="plot.png"]').nth(1).waitFor();
   assert.equal(await page.locator('[data-entry-path$="plot.png"]').count(),2);
   await page.locator('[data-entry-path="lessons/chapter/figures/plot.png"]').click();
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('同名的另一张图');
   await page.locator('[data-reader-add]').click();
   await page.locator('#mobile-jump').click();
@@ -378,10 +400,12 @@ try {
   await page.locator('#open-reader').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('Assignment');
   await page.locator('[data-reader-open="'+id+'"]').first().click();
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   const whole=page.getByRole('button',{name:'引用整份文件',exact:true});
   await whole.click();
   await page.getByRole('button',{name:'下一页'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-reader-page]')?.value==='2');
+  await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await whole.click();
   await page.getByRole('button',{name:'引用本页',exact:true}).click();
   assert.equal(await page.locator('[data-draft-ref]').count(),2);
@@ -422,7 +446,7 @@ try {
   await attachment.click();
   assert.equal((await preview).status(),200);
   await page.locator('.reader-pdf img').evaluate(img=>img.decode());
-  assert.equal(await page.locator('.reader-document-heading h2').innerText(),'Assignment.pdf');
+  assert.equal(await page.locator('.reader-tab.current [data-reader-tab]').innerText(),'Assignment.pdf');
   await page.locator('[data-reader-close]').click();
   await page.evaluate(()=>{
     for(const type of ['click','auxclick'])document.addEventListener(type,event=>{
@@ -465,8 +489,22 @@ try {
   const textId=store.getCourse(cid).materials.find(f=>f.name==='text.md').id;
   const renamed=await post('/api/courses/'+encodeURIComponent(cid)+'/library-directory',{action:'renameFile',id:textId,name:'reading.md'});
   assert.ok(renamed.ok());
-  await page.locator('.reader-document-heading h2').filter({hasText:'reading.md'}).waitFor();
+  await page.locator('.reader-tab.current [data-reader-tab]').filter({hasText:'reading.md'}).waitFor();
   assert.match(await page.locator('[data-reader-tab="'+textId+'"]').innerText(),/reading.md/);
+  await page.getByRole('link',{name:'First physical page'}).click();
+  await waitPage(1);
+  assert.equal(await page.locator('.reader-tab.current [data-reader-tab]').getAttribute('data-reader-tab'),id);
+  await page.locator('[data-reader-tab="'+textId+'"]').click();
+  await page.getByRole('link',{name:'Second physical page'}).click();
+  await waitPage(2);
+  assert.equal(await page.locator('.reader-navigation a').getAttribute('href'),coursePdf.url+'#page=2');
+  await page.locator('#files-nav').click();
+  await page.locator('[data-lib-preview="'+textId+'"]').click();
+  await page.locator('.lib-reader-sheet').getByRole('link',{name:'Second physical page'}).click();
+  await page.getByRole('img',{name:'PDF 物理第 2 页'}).waitFor();
+  await page.locator('[data-preview-read]:visible').click();
+  await waitPage(2);
+  assert.equal(await page.locator('.reader-tab.current [data-reader-tab]').getAttribute('data-reader-tab'),id);
   assert.deepEqual(errors,[]);
   console.log('Passed full import, source agreement, companion image, PDF coordinates/selection, annotation, draft, message and frozen board',work);
 }finally{await browser?.close();await app.close();}

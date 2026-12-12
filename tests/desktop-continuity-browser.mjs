@@ -189,6 +189,7 @@ async function openPdf(material) {
     getSelection().addRange(range);
     node.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
   });
+  await page.locator('[data-reader-drawer]').click();
   await page.getByRole('button',{name:'引用选文',exact:true}).click();
   await page.locator('#attachment-tray [data-draft-ref]').waitFor();
   assert.match(await page.locator('#attachment-tray').innerText(),/第 2 页/);

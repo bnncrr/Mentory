@@ -130,6 +130,7 @@ try{
     assert.equal(run.status,'complete',run.error);
     return receipt;
   };
+  await page.locator('[data-reader-drawer]').click();
   await page.locator('[data-reader-part]').click();
   await page.locator('[data-draft-ref]').filter({hasText:'第 2 页'}).waitFor();
   const forbidden=await page.request.post(base+'/api/messages',{data:{teacherId:probability.teacherId,text:'核对其他空间的文件',references:[{materialId:original.id,page:2}]}});
@@ -192,6 +193,7 @@ try{
   assert.equal(await phone.locator('#mobile-jump').innerText(),'资料');
   await phone.locator('[data-reader-next]').tap();
   await phone.getByRole('img',{name:'PDF 物理第 2 页'}).waitFor();
+  await phone.locator('[data-reader-drawer]').click();
   await phone.locator('[data-reader-part]').tap();
   await phone.locator('[data-draft-ref]').filter({hasText:'第 2 页'}).waitFor();
   assert.equal(await phone.locator('#mobile-chat').getAttribute('aria-pressed'),'true');

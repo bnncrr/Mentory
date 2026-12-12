@@ -3165,7 +3165,12 @@ function bindEvents() {
    }
    describeSidePanel();layout.sync(ui.view);
  },onOpen:()=>layout.show('side'),course:readerCourse,teacherId:()=>ui.teacherId,locked,toast,refresh:async()=>{if(isHead())await pullState();await pullTeacher();},onDraft:renderAttachments,
-   onQuote:()=>{layout.show('chat');$('#message-input').focus({preventScroll:true});},
+   onQuote:ask=>{
+     layout.show('chat');
+     const input=$('#message-input');
+     if(ask&&!input.value){input.value='老师，请讲讲这里。';saveDraft();}
+     input.focus({preventScroll:true});
+   },
    uploadAdvisorFile:folder=>pickUpload({courseId:null,teacherId:'advisor',attach:false,folder}),
    openAdvisorDocument:async document=>{
      await switchView('files','advisor');

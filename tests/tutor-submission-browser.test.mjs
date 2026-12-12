@@ -89,6 +89,7 @@ test('普通私教从本课资料引用原页，无需黑板快照也进入原�
   await page.locator('[data-reader-open="'+material.id+'"]').first().click();
   await page.getByRole('button',{name:'下一页'}).click();
   await page.waitForFunction(()=>document.querySelector('[data-reader-page]')?.value==='2');
+  await page.locator('[data-reader-drawer]').click();
   await page.getByRole('button',{name:'引用本页',exact:true}).click();
 
   const question = '这一页的样本空间怎么写？';
