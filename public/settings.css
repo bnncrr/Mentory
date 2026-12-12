@@ -11,7 +11,6 @@
   grid-column: 1/-1; display: flex; align-items: center; gap: 16px;
   padding: 10px 20px; border-bottom: 1px solid var(--border);
 }
-#settings-page > header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
 #settings-page :is(header,nav) button {
   border: 0; background: transparent; padding: 9px 14px; color: inherit;
   font-weight: 550; border-radius: 9px; flex-shrink: 0; text-align: left;

@@ -1,5 +1,4 @@
 import {usageHtml,bindUsage} from './model-usage.js';
-import { escapeHtml as esc } from './text-utils.js';
 import { voiceSettingsHtml, bindVoiceSettings } from './voice-settings.js';
 import { classroomTtsSettingsHtml, bindClassroomTtsSettings } from './classroom-tts-settings.js';
 import {agentAccessHtml, bindAgentAccess} from './agent-access.js';
@@ -43,7 +42,7 @@ export function mountSettings(host, context) {
   narrow.addEventListener('change',expand);
   page.id = 'settings-page';
   page.innerHTML = `<header><button type="button" data-return>← 返回学习</button>
-    <span>${esc(context.origin)}</span><button type="button" data-section="">设置目录</button></header>
+    <button type="button" data-section="">设置目录</button></header>
     <nav aria-label="设置目录"><h1>设置</h1>${groups.map(([group,items]) =>
       `<h2>${group}</h2>${items.map(([id,label])=>`<button type="button" data-section="${id}">${label}</button>`).join('')}`).join('')}</nav>
     <article><h1 tabindex="-1"></h1><div class="settings-main"></div></article>`;

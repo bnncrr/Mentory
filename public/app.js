@@ -2911,7 +2911,6 @@ function showSettings(tab,returnToDraft,parked){
     if(settingsPage)returnToSource(chatHref(headTeacher().id));
   }
   const view=mountSettings(host,{
-    origin:$('#header-title').innerText.split('\n')[0]||currentTeacher()?.name||'学习空间',
     getSnapshot:()=>state.getSnapshot(),initialTeacherId:ui.teacherId,api,saveAgentAccess,toast,
     getAgentAccess:()=>state.getSnapshot().config.agentAccess,
     pullState:async()=>{await pullState();await composerModel?.refresh();},

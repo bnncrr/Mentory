@@ -104,6 +104,8 @@ try{
   await page.locator('.model-usage').waitFor();
   await page.reload();
   await page.locator('.model-usage').waitFor();
+  assert.equal(await page.locator('#settings-page header span').count(),0);
+  assert.equal(await page.locator('[data-return]').textContent(),'← 返回学习');
   await page.locator('[data-return]').click();
   await input.waitFor();
   assert.equal(await input.inputValue(),draft);
