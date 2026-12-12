@@ -18,13 +18,16 @@ export async function openMaterialPage(page, {courseId, materialId, physicalPage
       (wanted===undefined || url.searchParams.get('page')===String(wanted));
   });
   const existing=page.locator('[data-reader-tab="'+materialId+'"]');
-  let opening;
+  // Opening the reading pane can resume the last file directly. Register the
+  // response listener before that click, including when its tab is hidden.
+  const opening=responseForPage();
+  const wasVisible=await existing.isVisible();
+  if(!wasVisible)await page.locator('#open-reader').click();
   if(await existing.isVisible()){
-    opening=responseForPage();
-    await existing.click();
+    if(wasVisible||await existing.getAttribute('aria-selected')!=='true')await existing.click();
   }else{
-    await page.locator('#open-reader').click();
-    opening=responseForPage();
+    const directory=page.locator('[data-reader-directory]');
+    if(await directory.isVisible())await directory.click();
     await page.locator('[data-reader-open="'+materialId+'"]').first().click();
   }
   assert.ok((await opening).ok(),'资料页未能打开。');
