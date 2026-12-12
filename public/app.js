@@ -1261,7 +1261,7 @@ function zoomBoard(step){
  if(!ui.renderer||!hasBoard()||ui.sending||ui.captureLock)return;
  const reading=boardReading.measure();
  if(!reading)return;
- ui.zoom=step?Math.max(.2,Math.min(1.8,(ui.zoom||ui.scale)+step)):0;
+ ui.zoom=step?Math.max(.2,Math.min(2,(ui.zoom||ui.scale)+step)):0;
  if(!step)ui.fitWidth=true;
  fitBoard();
  boardReading.mount(ui.renderer,reading,{save:true,settle:false});
@@ -3289,7 +3289,7 @@ installCodeCopy();
  $('#board-drafts').addEventListener('click',()=>showBoardDrafts().catch(handleError));
  draftUpdates.onmessage=()=>void renderBoardDrafts();
  document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open, .space-actions:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
- if(ui.view==='chat'&&hasBoard()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
+ if(ui.view==='chat'&&hasBoard()&&!tutorReader.visible()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();undoInk(e.shiftKey||e.key.toLowerCase()==='y');}
    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!locked()){
      const tool={v:'interact',p:'pen',a:'arrow',t:'text',e:'eraser'}[e.key.toLowerCase()];

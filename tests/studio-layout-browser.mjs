@@ -80,6 +80,23 @@ try {
   assert.ok(Math.abs(adjusted-await width())<2);
   await divider.dblclick();
   assert.ok(Math.abs(initial-await width())<2);
+  await page.setViewportSize({width:1920,height:1080});
+  await page.locator('#board-expand').click();
+  await page.locator('[data-layout=focus-board]').waitFor();
+  await page.locator('#zoom-label').click();
+  await page.waitForFunction(()=>{
+    const viewport=document.querySelector('#board-viewport');
+    return viewport.clientWidth>1200 && Math.abs(viewport.clientWidth-document.querySelector('#board-surface').getBoundingClientRect().width)<1;
+  });
+  const focused=await bounds('#workspace');
+  for(const selector of ['#board-viewport','.board-toolbar']){
+    const rect=await bounds(selector);
+    assert.equal(rect.x,focused.x);
+    assert.equal(rect.width,focused.width);
+  }
+  assert.equal(await page.locator('#board-surface').evaluate(node=>node.offsetWidth),sheet.width);
+  await page.locator('#board-expand').click();
+  await page.setViewportSize({width:1340,height:850});
   const boardWrites = [];
   page.on('request',req=>{if(req.method()==='POST' && req.url().includes('/api/boards/'))boardWrites.push(req.url());});
   const input = page.locator('#message-input');

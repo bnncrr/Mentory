@@ -40,7 +40,7 @@ export function createBoardReading(viewport,{current,changed,remember:rememberVi
     const record=pageId===undefined||saved?.pageId===pageId?saved:saved?.bookmarks?.[pageId];
     if(typeof record?.pageId!=='string'||pageId!==undefined&&record.pageId!==pageId||!coordinate(record.x)||!coordinate(record.y))return null;
     const {zoom,bookmarks,...reading}=record;
-    return {...reading,zoom:Number.isFinite(zoom)&&zoom>=.2&&zoom<=1.8?zoom:0};
+    return {...reading,zoom:Number.isFinite(zoom)&&zoom>=.2&&zoom<=2?zoom:0};
   }
 
   function load(id,pageId) {

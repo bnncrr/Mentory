@@ -404,7 +404,7 @@
 }
 
 /* Shared workspace labels and metadata remain readable alongside the controls. */
-.sidebar :is(.brand-name small,.profile-button small,.workspace-status,.sidebar-section-label,.member-label small,.archived-caption), #manage-courses, .header-title p, .header-actions .text-button, .local-badge, .classroom-course, .message-top, .message-top time, .message-top .message-model, .message.system, .message-reference, .attachment-link, .composer-context, #composer-hint, .lecture-kicker, .sheet-label, .sheet-foot, .person-copy small, .lib-file-info small, .lib-meta, .lib-documents small, .lib-directory small, .reader-document-heading small, .reader-entry small, .task-meta, .cal-extra, .code-block figcaption:where(:not(.board-surface *)), .code-copy:where(:not(.board-surface *)), #modal .field small {
+.sidebar :is(.brand-name small,.profile-button small,.workspace-status,.sidebar-section-label,.member-label small,.archived-caption), #manage-courses, .header-title p, .header-actions .text-button, .local-badge, .classroom-course, .message-top, .message-top time, .message-top .message-model, .message.system, .message-reference, .attachment-link, .composer-context, #composer-hint, .lecture-kicker, .sheet-label, .sheet-foot, .person-copy small, .lib-file-info small, .lib-meta, .lib-documents small, .lib-directory small, .reader-entry small, .task-meta, .cal-extra, .code-block figcaption:where(:not(.board-surface *)), .code-copy:where(:not(.board-surface *)), #modal .field small {
   font-size: var(--text-xs);
   line-height: 18px;
 }

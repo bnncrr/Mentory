@@ -25,7 +25,7 @@
 .reader-pdf>img {position:absolute;inset:0;user-select:none}
 .reader-text-layer {position:absolute;inset:0;overflow:hidden;user-select:text}
 .reader-text-layer span {position:absolute;color:transparent;white-space:pre;transform-origin:left top;line-height:1;cursor:text;overflow:visible}
-.reader-text-layer ::selection {color:transparent;background:rgb(56 119 160 / 28%)}
+.reader-text-layer ::selection {color:transparent;background:color-mix(in srgb,var(--accent) 28%,transparent)}
 .reader-annotation {max-height:40%;overflow:auto;color:var(--text-secondary);font-size:var(--text-xs);line-height:18px}
 .reader-annotation label {display:grid;gap:var(--space-2)}
 .reader-annotation textarea {resize:vertical;width:100%;min-height:38px;max-height:120px;background:var(--paper);border:1px solid var(--border);border-radius:var(--radius-control);padding:var(--space-8);color:var(--text);font-size:var(--text-sm);line-height:20px}
@@ -78,13 +78,11 @@
 .reader-region-surface {position:relative}
 .reader-region-surface.drawing {touch-action:none;cursor:crosshair;user-select:none}
 .reader-region-surface.drawing>*,.reader-area {pointer-events:none}
-.reader-area {position:absolute;border:2px solid var(--accent-ink);background:rgb(56 119 160 / 16%);box-shadow:0 0 0 1px #fff9 inset}
+.reader-area {position:absolute;border:2px solid var(--accent-ink);background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 1px #fff9 inset}
 .reader-navigation [aria-pressed=true] {color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent-ink)}
 .reader-chip button[data-draft-ref] {max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;width:auto;height:auto;color:inherit;font:inherit}
 @container (max-width:499px){
   .reader-tab{max-width:min(200px,100%)}
-}
-@container (max-width:323px){
 }
 @media(max-width:760px){#board-panel .tutor-reader{padding:0 var(--space-8) max(var(--space-8),env(safe-area-inset-bottom))}.reader-annotation label {gap:var(--space-2)}}
 .workspace.group-chat.group-reading .chat-panel {width:var(--chat-width,48%);}
@@ -155,7 +153,7 @@
   border:1px solid var(--border-subtle); border-radius:24px; box-shadow:var(--shadow-menu);
 }
 .reader-float button { padding:8px 10px; border-radius:20px; font-size:13px; }
-.reader-float button:first-child { background:var(--accent); color:white; }
+.reader-float button:first-child { background:var(--accent); color:var(--ink-on-accent); }
 .reader-float button:hover { background:var(--accent-soft); color:var(--accent-ink); }
 [data-reader-status]:not(:empty) { font-size:12px; color:var(--text-secondary); padding:4px 12px; }
 @container teaching (width < 550px) {

@@ -361,12 +361,11 @@ body {
 
 .message-activity-time { margin:var(--space-4) 0; color:var(--ui-text-muted,#5d6478); font-size:var(--text-xs); line-height:18px; }
 
-/* Split desktop only. Open files keep their own row above the board controls.
-   The canvas and its scrolling viewport retain their original coordinate system. */
+/* Split, focused and compact boards share a single paper viewport. */
 #workspace:is([data-layout], [data-compact-course]) > #board-panel:not(.reading,.video-classroom,.course-video-gallery,[hidden]) {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
-    grid-template-rows:auto auto auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto minmax(0,1fr) auto;
     padding:0; background:var(--paper);
 
     .board-topbar { display:contents; }
@@ -375,24 +374,24 @@ body {
       border:0; border-bottom:1px solid var(--border-subtle);
     }
     .board-pagebar {
-      grid-area:2/1; min-width:0; border-radius:0;
+      grid-area:1/1; min-width:0; border-radius:0;
       gap:6px; padding-inline:22px 10px;
     }
     .board-top-actions {
-      grid-area:2/2; border-radius:0; padding-inline:0 10px; gap:6px;
+      grid-area:1/2; border-radius:0; padding-inline:0 10px; gap:6px;
     }
-    .board-top-actions::before { content:""; height:17px; width:1px; background:var(--border-subtle); }
+    .board-top-actions:has(#board-saved:not([hidden]), #board-expand:not([hidden]))::before { content:""; height:17px; width:1px; background:var(--border-subtle); }
     #board-expand .ui-glyph { width:17px; height:17px; }
     #board-page-select { font:500 14px/24px var(--font-ui); color:var(--ink-primary); padding-inline:2px; }
     #new-page { color:var(--accent); width:36px; height:36px; border-radius:10px; flex:none; }
     #turn-label { font-size:13px; display:flex; align-items:center; gap:7px; }
     #turn-label:not(.teacher-turn)::before { content:""; width:6px; height:6px; background:var(--accent-vivid); border-radius:50%; }
     @container teaching (width < 500px) { #turn-label:not(.teacher-turn) { display:none; } }
-    #board-drafts { grid-area:3/1/4/-1; }
-    #board-viewport { grid-area:4/1/5/-1; min-width:0; }
+    #board-drafts { grid-area:2/1/3/-1; }
+    #board-viewport { grid-area:3/1/4/-1; min-width:0; }
 
     .board-toolbar {
-      grid-area:5/1/6/-1; border-radius:0; border:0; border-top:1px solid var(--border-subtle);
+      grid-area:4/1/5/-1; border-radius:0; border:0; border-top:1px solid var(--border-subtle);
       width:100%; margin:0; background:var(--paper); padding:10px 16px;
       box-shadow:none; padding-bottom:max(10px,env(safe-area-inset-bottom));
     }

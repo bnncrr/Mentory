@@ -87,6 +87,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   }
   function setSurface(next) {
     globalThis.CSS?.highlights?.delete('reader-passage');
+    if(next)suspended='';
     if(next && next!==directory)lastFile=next;
     ++sequence;active=next;selected=next===directory?'':next;data=null;review=null;currentPreview=null;drawing=false;drag=null;
     panel.hidden=!next;board.classList.toggle('reading',!!next);
@@ -104,6 +105,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     else showDirectory();
   }
   function close() {
+    suspended='';
     const restoreFocus=board.contains(document.activeElement);
     remember();setSurface('');
     if(restoreFocus)(isAdvisor()?document.querySelector('#advisor-overview-tab'):isGroup()?groupFiles:boardTab).focus({preventScroll:true});
@@ -266,7 +268,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       sheet.scrollLeft=x*ratio-sheet.clientWidth/2;
       sheet.scrollTop=y*ratio-sheet.clientHeight/2;
     };
-    if(surface.getAnimations().length)surface.ontransitionend=center;
+    if(surface.getAnimations().length)surface.ontransitionend=()=>{center();surface.ontransitionend=null;};
     else center();
     const output=body.querySelector('[data-reader-percent]');
     output.textContent=zoom+'%';
@@ -287,6 +289,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     };
     const start=bound(range.startContainer,range.startOffset), end=bound(range.endContainer,range.endOffset);
     const picked=start!=null&&end!=null?data.text.slice(start,end):sel.toString();
+    if(!picked.trim())return;
     const nextQuote=picked.trim(),nextStart=start==null?null:start+picked.length-picked.trimStart().length;
     if(nextQuote===quote&&nextStart===quoteStart&&!region){selectionActions(range.getBoundingClientRect());return;}
     quote=nextQuote;quoteStart=nextStart;
@@ -463,7 +466,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   }
   panel.addEventListener('pointerdown',e=>{
     const surface=e.target.closest('.reader-region-surface');
-    if(!drawing||!surface||drag||e.button!==0)return;
+    if(!drawing||!surface||drag||e.button!==0||!surface.querySelector('img')?.naturalWidth)return;
     e.preventDefault();surface.setPointerCapture(e.pointerId);
     drag={surface,id:e.pointerId,start:point(e,surface),previous:region};
   });
@@ -485,7 +488,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
   function cancelDrag(){if(drag)region=drag.previous;drag=null;drawing=false;showRegion();if(data)navLine();}
   panel.addEventListener('pointercancel',cancelDrag);
   panel.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){
+    if(e.key==='Escape' && (drawing||body.querySelector('.reader-float:not([hidden]),.reader-annotation:not([hidden])'))){
       hideActions();
       if(drawing)cancelDrag();
       else toggleNotes(false);
@@ -508,7 +511,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     if(!partOnly&&!quote&&!region&&!comment)return {scope:'file',materialId:selected,name:current().name};
     return {materialId:selected,name:current().name,quote,comment,...(quote&&quoteStart!=null?{quoteStart}:{}),...(region?{region}:{}),...(data.kind==='pdf'?{page:data.page}:data.offset!=null?{offset:data.offset}:{})};
   }
-  panel.addEventListener('mouseup',captureQuote);panel.addEventListener('keyup',captureQuote);
+  for(const event of ['mouseup','keyup'])panel.addEventListener(event,e=>{
+    if(e.key!=='Escape'&&e.target.closest('[data-reader-sheet]'))captureQuote();
+  });
   let selectionFrame=0;
   document.addEventListener('selectionchange',()=>{
     if(!data||panel.hidden||board.inert||selectionFrame)return;

@@ -122,7 +122,10 @@ try {
     const range=document.createRange();range.setStart(first.firstChild,0);range.setEnd(last.firstChild,last.textContent.length);
     getSelection().removeAllRanges();getSelection().addRange(range);el.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
   });
-  await page.locator('[data-reader-ask]').waitFor();
+  await page.locator('[data-reader-ask]').click();
+  assert.ok(await message.evaluate(el=>document.activeElement===el));
+  assert.equal(await message.inputValue(),'Draft from the blackboard');
+  await page.locator('[data-remove-ref]').click();
   assert.equal(await page.locator('[data-reader-quote] span').innerText(),'Selected words from page two.');
   await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('Why this line?');
@@ -320,7 +323,11 @@ try {
   const rect=await surface.boundingBox(), x=rect.x+rect.width*.19, y=rect.y+rect.height*.22;
   await page.mouse.move(x,y);await page.mouse.down();
   await page.mouse.move(x+rect.width*.4,y+rect.height*.35,{steps:5});await page.mouse.up();
-  await page.locator('[data-reader-annotate]').waitFor();
+  const annotation=page.waitForResponse(r=>r.url()===base+'/api/materials/annotate');
+  await page.locator('[data-reader-annotate]').click();
+  assert.ok((await annotation).ok());
+  await page.getByText('批注已保存。',{exact:true}).waitFor();
+  assert.ok(store.getCourse(cid).annotations.some(item=>item.region));
   await page.locator('[data-reader-quote]').filter({hasText:'已框选图像区域'}).waitFor({state:'attached'});
   await page.locator('[data-reader-drawer][aria-expanded=false]').click();
   await page.locator('[data-reader-note]').fill('比较框内两条曲线。');
