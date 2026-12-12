@@ -34,7 +34,7 @@
   const voiceListeners=new Map();
   let focused=false;
   let editAllowed=false, canChangeAccess=false, showcase=false;
-  let initialStop,sceneId,currentAudio,cancelAudioEvents,finishedAudio,completedPlayback,started=false,ready=false,lastReport=0;
+  let initialStop,sceneId,currentAudio,cancelAudioEvents,finishedAudio,completedPlayback,started=false,ready=false;
   let startupTarget,startupAttempt,startupAudioStatus=null,narrationFailure;
   const notifyNarration=()=>{for(const listener of narrationListeners)listener();};
   const setStartupAudioStatus=status=>{
@@ -141,8 +141,10 @@
     if(!clip || clip.sceneId!==sceneId || completedPlayback===sceneId || !audio.readyState || audio.seeking || audio.error || !Number.isFinite(audio.currentTime))return;
     const time=currentAudio.time=Math.min(audio.currentTime,clip.duration);
     setTimeline(clip.offset+time);
-    if(!force && performance.now()-lastReport<5000)return;
-    lastReport=performance.now();
+    if(!force){
+      if(time<currentAudio.nextReport)return;
+      currentAudio.nextReport=time+5;
+    }
     reportPosition(clip,time,false);
   };
   const reportPosition=(clip,time,completed)=>post('classroom-progress',{
@@ -545,12 +547,15 @@
         const {signal}=cancelAudioEvents;
         const saved=initialStop?.audioId===id?initialStop:undefined;
         const time=holding?audio.currentTime:position??saved?.time??0;
-        currentAudio={audio,id,time};
+        currentAudio={audio,id,time,nextReport:Infinity};
         const clip=clips.get(id);
         if(clip?.sceneId===sceneId)setArchiveCursor(clip);
         audio.addEventListener('playing',()=>{
           if(clip?.sceneId!==sceneId)return;
           finishedAudio=completedPlayback=undefined;
+          // Save the first real advance of each resumed clip before throttling
+          // periodic writes. The previous pause may be less than five seconds ago.
+          currentAudio.nextReport=audio.currentTime+.25;
           post('classroom-started');
         },{signal});
         for(const event of ['pause','seeked','ended','timeupdate']){
