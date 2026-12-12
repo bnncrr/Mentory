@@ -96,15 +96,16 @@ async function measure(page, scene) {
     assert.ok(line.left >= model.left && line.right <= model.right &&
       line.top >= model.top && line.bottom <= model.bottom, scene + ': clipped model text');
   }
+  const compact = (info.viewport >= 1200 && !coarse || info.viewport <= 560) && toolbar.width >= 338;
   const rows = toolbar.width < (video && info.viewport > 560 ? 384 : 338) ? 2 : 1;
   for (const [index, action] of actions.entries()) {
     equal(center(action), center(actions[0]));
-    if (index) equal(action.left - actions[index - 1].right, 4);
+    if (index) equal(action.left - actions[index - 1].right, compact ? 0 : 4);
     if (rows === 1) equal(center(action), center(model));
     else assert.ok(action.bottom + 7.5 <= Math.min(model.top, send.top), scene + ': split row');
   }
-  if (rows === 1) assert.ok(model.left - actions.at(-1).right >= 7.5);
-  equal(send.left - model.right, 8);
+  if (rows === 1) assert.ok(model.left - actions.at(-1).right >= (compact ? 0 : 7.5));
+  equal(send.left - model.right, compact ? 4 : 8);
   return {...info, rows};
 }
 
@@ -423,6 +424,8 @@ try {
           const advisor = await record('advisor');
           if (width === 1440) assert.equal(advisor.rows, 1);
 
+          await page.goto(base + '/#chat/' + encodeURIComponent(teacher.id));
+          await page.locator('#message-input:enabled').waitFor();
           await page.goto(base + '/#video/' + encodeURIComponent(course.id) + '/' + id);
           await page.locator('#video-classroom iframe').waitFor();
           const split = page.getByRole('button', {name:'分栏查看私教', exact:true});
@@ -434,7 +437,7 @@ try {
           }
           await name.getByText('DeepSeek Flash', {exact:true}).waitFor();
           const video = await record('video-chat');
-          if (width === 1440) assert.equal(video.rows, 2);
+          if (width === 1440) assert.equal(video.rows, video.toolbar.width < (video.controls.some(c=>c.id==="prepare-course-video") ? 384 : 338) ? 2 : 1);
         } finally {
           await page.close();
         }

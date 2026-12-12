@@ -50,10 +50,11 @@
 <div id="composer-model-panel" class="composer-model-panel" role="dialog" aria-labelledby="composer-model-title" hidden>
   <header><h2 id="composer-model-title">对话模型</h2><button type="button" data-model-close aria-label="关闭模型选择"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></header>
   <p class="model-scope-note">选择会保存在当前对话中。</p>
-  <label class="model-select-field"><span>模型</span><select id="composer-model-select"></select></label>
+  <input type="search" data-model-search aria-label="筛选模型" placeholder="筛选模型" hidden>
+  <div data-model-options role="group" aria-label="模型"></div><p data-no-model hidden>未找到匹配的模型</p>
   <fieldset class="model-effort-field"><legend>思考强度</legend><div id="composer-model-efforts"></div><p data-effort-note hidden></p></fieldset>
   <p data-model-status role="status" hidden></p>
-  <footer><button type="button" data-model-settings>模型连接设置</button><button type="button" data-model-reload hidden>重新读取</button></footer>
+  <footer><button type="button" data-model-settings>管理模型连接</button><button type="button" data-model-reload hidden>重新读取</button></footer>
 </div>
 <div id="composer-access-panel" class="composer-model-panel composer-access-panel" role="dialog" aria-labelledby="composer-access-title" hidden>
   <header><h2 id="composer-access-title">本机工具权限</h2><button type="button" data-access-close aria-label="关闭权限选择"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button></header>

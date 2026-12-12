@@ -5,7 +5,31 @@ const shortModelName = label => knownModelNames.get(label) || label.replace(/^De
 export function bindComposerModel({api, button, panel, onOpen, onSettings, onModel}) {
   const name = button.querySelector('[data-model-name]');
   const effortBadge = button.querySelector('[data-model-effort]');
-  const modelSelect = panel.querySelector('select');
+  const options = panel.querySelector('[data-model-options]');
+  const search = panel.querySelector('[data-model-search]');
+  function filter() {
+    const query = search.value.trim().toLowerCase();
+    for (const row of options.children)
+      row.hidden = ![row.dataset.modelOption,row.textContent].some(value => value.toLowerCase().includes(query));
+    panel.querySelector('[data-no-model]').hidden = !query || !!options.querySelector('button:not([hidden])');
+  }
+  search.oninput = filter;
+  function modelButton(model) {
+    const row = document.createElement('button');
+    row.type='button';
+    row.dataset.modelOption=model.id;
+    const label=document.createElement('span');
+    label.textContent=shortModelName(model.label || model.id);
+    row.title=model.id;
+    row.append(label);
+    for (const flag of [model.supportsImages && '读图/黑板', model.efforts?.length && '深度思考']) {
+      if (!flag) continue;
+      const badge=document.createElement('small');
+      badge.textContent=flag;
+      row.append(badge);
+    }
+    return row;
+  }
   const effortChoices = panel.querySelector('#composer-model-efforts');
   const effortNote = panel.querySelector('[data-effort-note]');
   const status = panel.querySelector('[data-model-status]');
@@ -43,13 +67,17 @@ export function bindComposerModel({api, button, panel, onOpen, onSettings, onMod
     button.disabled = locked || !room;
     if (panel.hidden) return;
 
-    const optionsKey = JSON.stringify(models.map(({id,label}) => [id,label]));
+    const optionsKey = JSON.stringify(models);
     if (optionsKey !== modelOptionsKey) {
-      modelSelect.replaceChildren(...models.map(item => new Option(item.label || item.id, item.id)));
+      options.replaceChildren(...models.map(modelButton));
+      search.hidden=models.length<=5;
       modelOptionsKey = optionsKey;
     }
-    modelSelect.value = model?.id || '';
-    modelSelect.disabled = locked || !models.length;
+    for (const row of options.children) {
+      row.disabled=locked;
+      row.setAttribute('aria-pressed',String(row.dataset.modelOption===model?.id));
+    }
+    filter();
     const effortKey = JSON.stringify(efforts);
     if (effortKey !== effortOptionsKey) {
       const labels = efforts.map(item => {
@@ -115,9 +143,19 @@ export function bindComposerModel({api, button, panel, onOpen, onSettings, onMod
     update(context, task);
   }
 
-  modelSelect.addEventListener('change', () => {
-    const model = room?.data?.models.find(item => item.id === modelSelect.value);
-    if (model) save({model: model.id, effort: model.defaultEffort ?? null});
+  options.addEventListener('click',event=>{
+    const id=event.target.closest('button')?.dataset.modelOption;
+    const model=room?.data?.models.find(item=>item.id===id);
+    if (model && model.id!==room.selection?.model) save({model:id,effort:model.defaultEffort??null});
+  });
+  panel.addEventListener('keydown',event=>{
+    if (![search,options].includes(event.target) && !options.contains(event.target))return;
+    const rows=[...options.querySelectorAll('button:not([hidden])')];
+    if(event.key==='Enter' && event.target===search){event.preventDefault();rows[0]?.click();return;}
+    if(!rows.length||!['ArrowDown','ArrowUp'].includes(event.key))return;
+    event.preventDefault();
+    const index=rows.indexOf(event.target);
+    rows[index===-1?(event.key==='ArrowDown'?0:rows.length-1):(index+(event.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus();
   });
   effortChoices.addEventListener('change', event => {
     if (event.target.matches('input:checked') && room?.selection) save({...room.selection, effort:event.target.value});
@@ -126,11 +164,12 @@ export function bindComposerModel({api, button, panel, onOpen, onSettings, onMod
     if (!panel.hidden) return close(true);
     onOpen();
     if (room?.needsSetup) return onSettings();
+    search.value='';
     panel.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     draw();
-    if (!modelSelect.disabled) modelSelect.focus();
-    else panel.querySelector('[data-model-close]').focus();
+    const active=options.querySelector('[aria-pressed=true]')||options.firstElementChild;
+    (search.hidden ? active||panel.querySelector('[data-model-close]') : search).focus();
   });
   panel.querySelector('[data-model-close]').addEventListener('click', () => close(true));
   panel.querySelector('[data-model-settings]').addEventListener('click', () => {close(true); onSettings();});

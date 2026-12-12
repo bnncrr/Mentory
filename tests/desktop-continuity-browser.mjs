@@ -513,7 +513,7 @@ try {
   await visit(b);
   await boardPage('cost-proof');
   await page.locator('#composer-model-button').click();
-  await page.getByRole('combobox',{name:'模型',exact:true}).selectOption(textModel);
+  await page.locator('[data-model-option="'+textModel+'"]').click();
   await page.getByRole('button',{name:'关闭模型选择'}).click();
   await page.locator('#composer-context').getByText(/文字模型将读取板书文字/).waitFor();
   await wheelTo(costReceipt.workBlockId);
