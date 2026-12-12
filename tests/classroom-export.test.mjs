@@ -259,3 +259,24 @@ test('a stored cover stays attached to its artifact version and uses immutable c
   assert.equal(edited.classroom.coverUrl,undefined);
   assert.deepEqual((await f.request(coverUrl)).bytes,png);
 });
+
+test('离线 HTML 和 ZIP 不交付丢失白板或内嵌视频的回放',async t=>{
+  const f=await portableFixture(t);
+  for(const video of [false,true]){
+    const room=await f.createRoom({edit:manifest=>{
+      const slide=manifest.scenes[0];
+      if(!video){slide.actions.unshift({id:'open',type:'wb_open'});return;}
+      const bytes=Buffer.alloc(36);
+      for(const [i,type] of ['ftyp','moov','mdat'].entries()){
+        bytes.writeUInt32BE(12,i*12);
+        bytes.write(type,i*12+4);
+      }
+      slide.content.canvas.elements=slide.content.canvas.elements.filter(el=>el.id!=='path');
+      slide.content.canvas.elements.push({type:'video',id:'movie',left:720,top:270,width:180,height:120,rotate:0,
+        src:'data:video/mp4;base64,'+bytes.toString('base64')});
+      slide.actions.unshift({id:'play',type:'play_video',elementId:'movie'});
+    }});
+    for(const render of [exportClassroomHtml,exportClassroomZip])
+      await assert.rejects(render(f.store.dataDir,room.owner(),room.metadata),{code:'CLASSROOM_EXPORT_UNSUPPORTED',status:422});
+  }
+});

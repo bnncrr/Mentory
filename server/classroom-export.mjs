@@ -93,6 +93,9 @@ function supportsStandalone(manifest) {
 async function portableHtml(archive,{embeddedAudio}) {
   const {files}=archive;
   const {manifest}=archive;
+  if(manifest.scenes.some(scene=>scene.content.canvas?.elements.some(element=>element.type==='video') ||
+      scene.actions.some(action=>action.type.startsWith('wb_') || action.type==='play_video')))
+    throw classroomFailure('离线回放暂不支持白板动作或内嵌视频，请在原课堂中播放。','CLASSROOM_EXPORT_UNSUPPORTED',422);
   if(!supportsStandalone(manifest))return offlineHtml(archive,{embeddedAudio});
   const assets=await (standaloneAssets ??= loadStandaloneAssets().catch(error=>{standaloneAssets=undefined;throw error;}));
   const nonce=randomBytes(18).toString('base64');
