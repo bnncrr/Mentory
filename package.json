@@ -1,6 +1,6 @@
 {
   "name": "mentory",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Mentory — 陪你成长的私人课堂",
   "engines": {

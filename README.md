@@ -10,7 +10,7 @@
 不用再一次次向陌生对话框从头介绍自己——这一次，一整支私人教研团队只为你备课。
 
 <p>
-  <img src="https://img.shields.io/badge/version-v0.1.0-4F5BC9?style=flat-square" alt="v0.1.0" />
+  <img src="https://img.shields.io/badge/version-v0.1.1-4F5BC9?style=flat-square" alt="v0.1.1" />
   <img src="https://img.shields.io/badge/license-MIT-2D8768?style=flat-square" alt="MIT License" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.9-3B4664?style=flat-square" alt="Node.js 24.9+" />
   <img src="https://img.shields.io/badge/storage-Local--First-7658B8?style=flat-square" alt="Local-First" />
