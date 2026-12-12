@@ -95,7 +95,7 @@ function formValues(form, original) {
   return input;
 }
 
-export function bindCapabilities({host,signal, api, initialTeacherId}) {
+export function bindCapabilities({host,api,initialTeacherId}) {
   const root = host.querySelector('#capability-settings');
   if (!root) return;
   const target = root.querySelector('select');
@@ -149,6 +149,7 @@ export function bindCapabilities({host,signal, api, initialTeacherId}) {
     editing = item;
     editor.innerHTML = formHtml(item, view.items);
     const form = editor.querySelector('form');
+    form.oninput = () => { form.dataset.unsaved = ""; };
     const fields = form.elements;
     const sync = () => {
       const {kind,transport} = fields;

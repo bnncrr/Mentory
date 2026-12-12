@@ -87,7 +87,9 @@ function courseName(c=currentCourse()){return c?.name||c?.title||'';}
 function runOf(){const run=ui.detail?.run;if(run&&['capturing','pending','running','queued','generating','streaming','cancelling'].includes(run.status||run.state))return run;const all=state.getSnapshot().running;return list(all).find(r=>r.teacherId===ui.teacherId&&(!r.status||['capturing','pending','running','queued','generating','streaming'].includes(r.status)));}
 function locked(){return !ui.detail||ui.sending||ui.recoveringBoard||!!boardSaveNavigation||!!runOf();}
 const markdown=(value,options)=>renderMarkdown(value,options);
+const settingsUnavailable=()=>showcase || state.getSnapshot().workspace?.showcase===true;
 function renderNavigation(){
+ for(const id of ['#settings-button','#composer-model-button','#voice-button'])$(id).hidden=settingsUnavailable();
  const snapshot=state.getSnapshot(), advisor=headTeacher();
  const activeId=ui.view==='chat'?ui.teacherId:'';
  const pinned=$('#pinned-advisor'),active=advisor?.id===activeId;
@@ -117,7 +119,7 @@ function renderNavigation(){
 }
 function renderConnectionStatus(config) {
  const label=$('#connection-label'), dot=$('.status-dot');
- if(showcase){label.textContent='在线只读展厅';return;}
+ if(settingsUnavailable()){label.textContent='在线只读展厅';return;}
  const needsModel=config?.configured===false;
  dot.classList.toggle('needs-model',needsModel);
  let text='正在连接学习空间', hint='';
@@ -483,7 +485,7 @@ function renderHeader(){
  modes.hidden=!chat || head || group && !reading;
  $('#open-course-video').hidden=head||group;
  $('#open-reader').hidden=(head||group) && !reading;
- composerModel?.sync(chat ? ui.teacherId : null, state.getSnapshot().config);
+ composerModel?.sync(chat && !settingsUnavailable() ? ui.teacherId : null, state.getSnapshot().config);
  syncComposerAccess();
  tutorReader?.sync(chat&&(!head||advisorFilesAvailable()));
  $('#workspace').classList.toggle('group-chat',chat&&group);
@@ -1139,7 +1141,7 @@ function renderMessages(){
  if(messages.length){if(surface.welcome.firstChild)surface.welcome.replaceChildren();}
  else if(!surface.welcome.firstChild)surface.welcome.innerHTML=welcomeHtml();
  const config=state.getSnapshot().config;
- const needsSetup=isHead()&&config?.configured===false&&config.mode!=='mock';
+ const needsSetup=!settingsUnavailable()&&isHead()&&config?.configured===false&&config.mode!=='mock';
  const fullAccess=needsSetup && config.agentAccess?.mode==='danger-full-access';
  const setup=needsSetup?'<button class="ui-control ui-control--primary" data-first-connection>连接我的模型</button>'+
    (fullAccess?'<p>当前为「本机用户权限」，老师可读写你的本机文件并运行程序。可在输入框旁的「权限」中调整。</p>':''):'';
@@ -1614,7 +1616,7 @@ async function pullState(){
   if(accessRead!==agentAccessRead && previous.config.agentAccess)result.config.agentAccess=previous.config.agentAccess;
   state.set({...previous,...result});
   if(!contacts().some(t=>t.id===ui.teacherId))ui.teacherId=headTeacher()?.id||teachers()[0]?.id||'';
-  composerModel?.sync(ui.view === 'chat' ? ui.teacherId : null, result.config);
+  composerModel?.sync(ui.view === 'chat' && !settingsUnavailable() ? ui.teacherId : null, result.config);
   syncComposerAccess();
   renderNavigation();
   if(archiveChanged)renderArchiveAccess();
@@ -1626,7 +1628,7 @@ function renderArchiveAccess(){
 }
 function syncComposerAccess(){
   const contact=teachers().find(teacher=>teacher.id===ui.teacherId);
-  const visible=!showcase && ui.view==='chat' && ['advisor','head','headteacher','tutor'].includes(contact?.role);
+  const visible=!settingsUnavailable() && ui.view==='chat' && ['advisor','head','headteacher','tutor'].includes(contact?.role);
   composerAccess?.sync(visible?contact.id:null,state.getSnapshot().config.agentAccess);
 }
 async function saveAgentAccess(mode,previousMode){
@@ -2829,7 +2831,7 @@ async function refreshLearningNotes(){ await pullState(); if(ui.view==='chat')aw
 let settingsPage;
 const settingsHash = () => /^#settings(?:\/([^/]*))?$/.exec(location.hash);
 function showSettings(tab, returnToDraft=false) {
-  if(showcase)return;
+  if(settingsUnavailable())return;
   if(settingsPage)return settingsPage.show(tab);
   const host=$('#content-view'), workspace=$('#workspace'), scroll=$('#chat-scroll');
   const resume=!settingsHash()||!history.state?.learningSource;
@@ -2846,6 +2848,7 @@ function showSettings(tab, returnToDraft=false) {
   host.classList.add('settings-open');
   const route=id=>'#settings'+(id?'/'+id:'');
   const navigate=id=>{
+    if(location.hash===route(id))return;
     if(!settingsPage.canLeave())return;
     writeAddress(route(id),true);
     settingsPage.address=location.hash;
@@ -3383,7 +3386,7 @@ installCodeCopy();
    for (const task of uploadTasks.values()) task.abort();
    saveDraft();
    boardReading.flush();
-   if(!changingWorkspace&&(ui.draw||pendingGestureCopies.size||activeBoardDraft?.durable!==activeBoardDraft?.record)){
+   if(!changingWorkspace&&($('#settings-page [data-unsaved]')||ui.draw||pendingGestureCopies.size||activeBoardDraft?.durable!==activeBoardDraft?.record)){
      event.preventDefault();
      event.returnValue='';
    }

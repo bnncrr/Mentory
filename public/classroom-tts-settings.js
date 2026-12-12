@@ -17,9 +17,7 @@ export function bindClassroomTtsSettings({host,signal, api, toast}) {
   function dispose() {
     disposed = true;
     clearTimeout(timer);
-
   }
-
 
   function fail(message) {
     if (!live() || disposed) return;

@@ -36,9 +36,9 @@ const groups = [
 
 export function mountSettings(host, context) {
   const page = document.createElement('section');
-  const narrow = matchMedia("(max-width: 760px)");
-  const expand = () => { if(!narrow.matches && page.classList.contains("directory")) context.navigate("connection"); };
-  narrow.addEventListener("change",expand);
+  const narrow = matchMedia('(max-width: 760px)');
+  const expand = () => { if(!narrow.matches && page.classList.contains('directory')) context.navigate('connection'); };
+  narrow.addEventListener('change',expand);
   page.id = 'settings-page';
   page.innerHTML = `<header><button type="button" data-return>← 返回学习</button>
     <span>${esc(context.origin)}</span><button type="button" data-section="">设置目录</button></header>

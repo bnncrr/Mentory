@@ -65,7 +65,7 @@ function scheduleTiming(form) {
   return { kind: 'weekly', time: time.value, timeZone: zone(), weekdays };
 }
 
-export function bindScheduledTasks({host,signal,  api, initialTeacherId }) {
+export function bindScheduledTasks({host,api,initialTeacherId}) {
   const root = host.querySelector('#schedule-settings');
   if (!root) return;
   const target = root.querySelector('[name="teacherId"]');
@@ -136,6 +136,7 @@ export function bindScheduledTasks({host,signal,  api, initialTeacherId }) {
   }
 
   target.onchange = () => void refresh();
+  form.oninput = () => { form.dataset.unsaved = ""; };
   form.elements.kind.onchange = updateTiming;
   form.onsubmit = event => {
     event.preventDefault();
@@ -145,6 +146,7 @@ export function bindScheduledTasks({host,signal,  api, initialTeacherId }) {
     catch (error) { status.textContent = error.message; return; }
     void save({ action: 'create', title: form.elements.title.value.trim(), prompt: form.elements.prompt.value.trim(), when }, '正在保存定时任务…', () => {
       form.reset();
+      delete form.dataset.unsaved;
       updateTiming();
       editor.open = false;
       editor.querySelector('summary').focus();

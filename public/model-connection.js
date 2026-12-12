@@ -124,7 +124,7 @@ export function bindConnectionForm(snapshot,{host,signal,api,pullState,onSaved})
     find('#connection-destination').textContent=fields.baseUrl.value?'课堂内容将发送至 '+fields.baseUrl.value:'请在高级选项填写根地址';
   }
   function resetModels(profile) {
-    choices=profile?.modelIds??(sameTarget(preset)&&preset.suggestedModels||[]);
+    choices=profile?.modelIds ?? (sameTarget(preset) ? preset.suggestedModels : undefined) ?? profile?.enabledModels ?? [];
     enabled=new Set(profile?.enabledModels??choices);
     find('#connection-list-status').textContent=profile?.modelListRead?'模型列表已读取。':'读取服务可见的模型，列表尚未验证。';
     renderChoices();

@@ -8,7 +8,7 @@ export const agentAccessHtml = `<form id="agent-access-form">
   <div class="form-status" role="status" aria-live="polite"></div>
 </form>`;
 
-export function bindAgentAccess({host,signal, api, saveAgentAccess, getAgentAccess}) {
+export function bindAgentAccess({host,api,saveAgentAccess,getAgentAccess}) {
   const form = host.querySelector('#agent-access-form');
   const select = form.elements.mode;
   const button = form.querySelector('button');
@@ -18,6 +18,7 @@ export function bindAgentAccess({host,signal, api, saveAgentAccess, getAgentAcce
   const update = () => {
     description.textContent = settings.options.find(option => option.value === select.value)?.description ?? '';
     button.disabled = select.value === settings.mode;
+    form.toggleAttribute("data-unsaved",!button.disabled);
   };
   const show = value => {
     if (!form.isConnected) return;
