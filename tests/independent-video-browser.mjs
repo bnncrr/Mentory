@@ -41,6 +41,22 @@ function checkNoLessonId(value) {
   for(const item of Object.values(value))checkNoLessonId(item);
 }
 
+// Emulate an intermediary that finishes a GET even after AbortController
+// fires. Verify both cancellation and rejection of the late response.
+async function tolerateLateRead(page,pattern){
+  await page.addInitScript(source=>{
+    const fetchOriginal=window.fetch;
+    const match=new RegExp(source);
+    window.fetch=(input,options)=>{
+      if(options?.signal && match.test(String(input))){
+        options.signal.addEventListener('abort',()=>window.cancelledRead=true,{once:true});
+        return fetchOriginal(input,{...options,signal:undefined});
+      }
+      return fetchOriginal(input,options);
+    };
+  },pattern.source);
+}
+
 for(const engine of [chromium,firefox]){
   const output=await mkdtemp(path.join(target,engine.name()+'-'));
   const keyFile=path.join(output,'synthetic-key');
@@ -82,6 +98,7 @@ for(const engine of [chromium,firefox]){
       assert.ok(response.ok(),await response.text());
       return response.json();
     }
+    await tolerateLateRead(page,/\/videos\/[^/]+$/);
     await page.goto(base+'/#chat/'+encodeURIComponent(teacher.id));
     const composer=page.getByLabel('给老师发消息');
     await composer.fill('一组数据的权重表示什么？');
@@ -189,6 +206,7 @@ for(const engine of [chromium,firefox]){
     finally{await otherSource.cleanup();}
     const otherAddress=archiveLink(other.id,otherId);
     const cold=await browser.newPage({viewport:{width:1440,height:900}});
+    await tolerateLateRead(cold,/\/videos\/[^/]+$/);
     await cold.route(/^https?:/,route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
     const startedCold=Promise.withResolvers(),releaseCold=Promise.withResolvers();
     await cold.route(base+endpoint,async route=>{
@@ -205,11 +223,13 @@ for(const engine of [chromium,firefox]){
       const reply=cold.waitForResponse(base+endpoint);
       releaseCold.resolve();
       assert.ok((await reply).ok());
+      assert.equal(await cold.evaluate(()=>window.cancelledRead),true);
       await cold.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.equal(await otherFrame.count(),1,'冷启动的第一份视频详情晚到，不能抢回新地址');
     }finally{releaseCold.resolve();await cold.close();}
 
     const coldChat=await browser.newPage({viewport:{width:1440,height:900}});
+    await tolerateLateRead(coldChat,/\/teachers\/.*summary/);
     await coldChat.route(/^https?:/,route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
     const chatInFlight=Promise.withResolvers(),releaseColdChat=Promise.withResolvers();
     await coldChat.route(teacherDetails,async route=>{
@@ -226,6 +246,7 @@ for(const engine of [chromium,firefox]){
       const reply=coldChat.waitForResponse(response=>teacherDetails.test(response.url()));
       releaseColdChat.resolve();
       assert.ok((await reply).ok());
+      assert.equal(await coldChat.evaluate(()=>window.cancelledRead),true);
       await coldChat.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.equal(new URL(coldChat.url()).hash,otherAddress,'冷启动的私聊回执晚到，不能重置直链');
       assert.equal(await frame.count(),1);

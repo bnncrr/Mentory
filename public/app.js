@@ -14,7 +14,8 @@ import {availableReferences, bindComposerPicker, contextGlyph, contextLabel} fro
 import { bindVoiceInput } from './voice-input.js';
 import { advisorOverview, renderPlan, bindPlanner } from './planner.js';
 import { openPreferences } from './learning-notebook.js';
-import {mountSettings} from './settings.js';
+import {parseAddress,addressOf,createJournal} from './workspace-route.js';
+import {mountSettings,hasSettingsSection} from './settings.js';
 import { connectionConsentHtml } from './model-connection.js';
 import { createSource } from './vendor/ds-bot-source.js';
 import {openBoardHistory} from './board-history.js';
@@ -26,7 +27,7 @@ import { createTutorReader, citationLabel } from './tutor-reader.js';
 import { createCourseSpaces, createCourseDirectory, groupForm } from './course-directory.js';
 import {isAdvisor, teacherGlyph} from './teacher-avatar.js';
 import { openGroupGoal, renderGroupWork } from './group-work.js';
-import { createCourseLibrary, fileIcon, openAttachmentDirectory, planLibraryAddress } from './course-library.js';
+import { createCourseLibrary, fileIcon, openAttachmentDirectory } from './course-library.js';
 import { renderLearningRecords } from './learning-records.js';
 import {boardPageTitle,learningRecordAddress} from './text-utils.js';
 import {bindNativeQuestions, bindNativeViews, renderNativeQuestion, renderNativeView} from './native-cards.js';
@@ -39,8 +40,8 @@ let voiceInput, tutorReader, layout, planner, picker, composerModel, composerAcc
 let agentAccessSaving=false, agentAccessRead=0;
 let workspaceStateRead=0, appliedWorkspaceState=0;
 let syncQuestionForms, syncViewCards, syncSecretForms;
-let navigationRequest=0, boardSaveNavigation=0, chatActivation=0, pendingAddress=false, interruptedReading;
-const currentNavigation=(request,address)=>request===navigationRequest&&address===location.hash;
+let navigationRequest=0, boardSaveNavigation=0, chatActivation=0, interruptedReading;
+const currentNavigation=(request,address)=>!changingWorkspace&&request===navigationRequest&&address===location.hash;
 let referenceHistory;
 const pendingUploads = new Map();
 const uploadBatches = new Map(), uploadTasks = new Map();
@@ -53,6 +54,7 @@ async function api(path,body,method=body===undefined?'GET':'POST',{signal,raw=fa
  const contentType=typeof raw==='string'?raw:raw?'application/octet-stream':'application/json';
  const res=await workspaceFetch(path,{method,signal,headers:body===undefined?{}:{'Content-Type':contentType},body:body===undefined||raw?body:JSON.stringify(body)});let data;try{data=await res.json()}catch{data={error:`服务暂时无法响应（${res.status}）`}}if(!res.ok){const err=new Error(data.error||'操作未完成');err.code=data.code;err.status=res.status;err.runId=data.runId;if(data.code==='BOARD_VERSION_CONFLICT')err.board=data.board;throw err;}return data;
 }
+const readPage=path=>api(path,undefined,'GET',{signal:reading?.signal});
 function toast(text,error=false){clearTimeout(ui.toastTimer);const el=$('#toast');el.textContent=text;el.classList.toggle('error',error);el.hidden=false;ui.toastTimer=setTimeout(()=>el.hidden=true,4200);}
 function handleError(err){console.error('Mentory:',err?.message||err);toast(err.message||'操作未完成，请再试一次',true);}
 function list(value){return Array.isArray(value)?value:Object.values(value||{});}
@@ -91,7 +93,11 @@ const settingsUnavailable=()=>showcase || state.getSnapshot().workspace?.showcas
 function renderNavigation(){
  for(const id of ['#settings-button','#composer-model-button','#voice-button'])$(id).hidden=settingsUnavailable();
  const snapshot=state.getSnapshot(), advisor=headTeacher();
- const activeId=ui.view==='chat'?ui.teacherId:'';
+ const activeId=contactPage(route?.kind)?route.ids[0]:'';
+ const courseId=['course','video','records'].includes(route?.kind)?route.ids[0]:'';
+ const settings=route?.kind==='settings';
+ $('#settings-button').setAttribute('aria-current',settings?'page':'false');
+ $('#settings-button').classList.toggle('active',settings);
  const pinned=$('#pinned-advisor'),active=advisor?.id===activeId;
  const name=advisor ? teacherName(advisor) : '';
  const advisorHtml=advisor?`<button type="button" class="teacher-button advisor-entry ${active?'active':''}" data-teacher="${esc(advisor.id)}" aria-label="${esc(name)}" aria-current="${active?'page':'false'}" title="打开${esc(name)}对话">
@@ -104,14 +110,13 @@ function renderNavigation(){
    pinned.innerHTML=advisorHtml;pinned._rendered=advisorHtml;
    if(focused)pinned.querySelector('button')?.focus({preventScroll:true});
  }
- spaces.render(courses(),contacts(),activeId,ui.view==='course'?ui.courseHomeId:
-   ui.view==='video'?videoCourse()?.id:'');
+ spaces.render(courses(),contacts(),activeId,courseId);
  const manage=$('#manage-courses');
  manage.hidden=showcase||!courses().length;
  manage.textContent=courses().length>6?'查找与管理':'管理';
  directory.sync();
  for(const button of $$('#sidebar [data-view]')){
-   const selected=button.dataset.view===ui.view;
+   const selected=button.dataset.view===route?.kind;
    button.classList.toggle('active',selected);
    button.setAttribute('aria-current',selected?'page':'false');
  }
@@ -137,27 +142,32 @@ function describeSidePanel() {
  const videos=board.matches('.course-video-gallery,.video-classroom');
  board.setAttribute('aria-label',videos?'视频课堂':reading?(isHead()?'班主任文件':'课程资料'):'常驻学习黑板');
 }
-async function openCourseHome(cid,request=++navigationRequest,address=location.hash) {
+async function openCourseHome(cid,request,address=location.hash) {
  const course=courses().find(course=>course.id===cid);
  if(ui.view!=='course' || ui.courseHomeId!==course?.id){
-   await switchView('course',undefined,undefined,address,request);
+   await enterView('course',undefined,undefined,request);
    if(!currentNavigation(request,address)||ui.view!=='course')return;
    ui.courseHomeId=course?.id;
    $('#content-view').textContent='';
    spaces.reveal(course?.id);
-   renderNavigation();
  }
  if(!currentNavigation(request,address)||ui.view!=='course')return;
+ renderNavigation();renderHeader();
+ if(!course&&courses().length){
+   $('#content-view').innerHTML='<section class="course-home"><ul class="person-list">'+courses().map(item=>
+     '<li><a class="person-row ui-row" href="'+esc(courseAddress(item.id))+'">'+esc(item.name)+(item.archived?' · 已归档':'')+'</a></li>').join('')+'</ul></section>';
+   return;
+ }
  const videos=renderVideoCourseHome($('#content-view'),{course,teachers:teachers(),dispatch:(action,value)=>{
    if(action==='add-course')$('#add-course').click();
-   if(action==='records')void showRecords(cid);
+   if(action==='records')void navigate({address:recordsAddress(cid)}).catch(handleError);
    if(action==='teacher')void selectTeacher(value).catch(handleError);
    if(action==='retry')void loadVideos();
  }});
  async function loadVideos(){
    videos(null);
    let items=[];
-   try{items=list((await api('/api/video-classrooms?'+new URLSearchParams({courseId:cid}))).classrooms);}
+   try{items=list((await readPage('/api/video-classrooms?'+new URLSearchParams({courseId:cid}))).classrooms);}
    catch{items=undefined;}
    if(currentNavigation(request,address)&&ui.view==='course'&&ui.courseHomeId===cid)videos(items);
  }
@@ -177,11 +187,7 @@ function returnToCourseTeacher(course){
 async function enterVideoSurface(course,request,address,update) {
  if(!currentNavigation(request,address))return false;
  releaseStaleWorkspaceLock();
- const keepChat=hasVideoChat(course.id);
- if(!keepChat && ui.view==='chat' && (ui.detail||ui.renderer) && !await prepareNavigation(request))return false;
- if(!currentNavigation(request,address))return false;
- await pauseArtifactPlayer();
- if(!currentNavigation(request,address))return false;
+ const keepChat=entry.companion===ui.teacherId && hasVideoChat(course.id);
  tutorReader.suspend();
  if(!keepChat){
    chatActivation=request;
@@ -207,7 +213,7 @@ async function openVideo(courseId,videoId,search,request,address) {
    if(!currentNavigation(request,address))return;
    const destination=course ? courseAddress(course.id) : '#course';
    toast('这个地址无法打开，已返回课程空间。');
-   writeAddress(destination,true);
+   replacePosition(destination);
    return openCourseHome(course?.id,request,destination);
  };
  if(!course)return unavailable();
@@ -216,7 +222,11 @@ async function openVideo(courseId,videoId,search,request,address) {
  const version=params.has('artifactId')||params.has('artifactVersion')?
    {artifactId:params.get('artifactId'),version:params.get('artifactVersion')}:null;
  let detail;
- try{detail=await api(endpoint);}catch{return unavailable();}
+ try{detail=await readPage(endpoint);}catch{return unavailable();}
+ if(!currentNavigation(request,address))return;
+ if(detail.classroom && (detail.classroom.classroomId!==videoId || detail.room?.courseId!==courseId))return unavailable();
+ if(version && ![detail.classroom,...list(detail.room?.versions)].some(item=>
+   item && item.artifactId===version.artifactId && String(item.version)===version.version))return unavailable();
  return enterVideoSurface(course,request,address,()=>{
    ui.courseVideos=null;
    ui.video={courseId,videoId,detail,endpoint,version,request,address};
@@ -249,8 +259,7 @@ async function videoStageAction(action,payload) {
  }
  if(action==='exit-focus')return layout.unfocus();
  if(action==='select-version'){
-   writeAddress(payload);
-   return openWorkspaceAddress();
+   return navigate({address:payload,replace:true});
  }
  if(action==='return-gallery')return goToCourseVideos(videoCourse(),{key:video.videoId});
  if(action==='return-teacher')return returnToCourseTeacher(videoCourse());
@@ -337,8 +346,8 @@ function renderCourseVideos(course,videos) {
  }
  root.innerHTML=header+content;
 }
-async function openCourseVideos(course,request=++navigationRequest,address=location.hash) {
- const key=history.state?.courseGallery?.key;
+async function openCourseVideos(course,request,address=location.hash) {
+ const key=entry.galleryKey;
  const returnFocus=$('#video-controls').contains(document.activeElement)?document.activeElement:null;
  const gallery={courseId:course.id};
  if(!await enterVideoSurface(course,request,address,()=>{
@@ -348,7 +357,7 @@ async function openCourseVideos(course,request=++navigationRequest,address=locat
  }))return;
  let result;
  try{
-   const data=await api('/api/video-classrooms?'+new URLSearchParams({courseId:course.id}));
+   const data=await readPage('/api/video-classrooms?'+new URLSearchParams({courseId:course.id}));
    result={items:list(data.classrooms).filter(item=>item.courseId===course.id)};
  }catch{
    result={failed:true};
@@ -363,13 +372,12 @@ async function openCourseVideos(course,request=++navigationRequest,address=locat
 function closeCourseVideos() {
  if(!ui.courseVideos)return;
  ui.courseVideos=null;
- if(location.hash===courseVideosAddress(currentCourse()?.id))writeAddress(chatHref(ui.teacherId));
+ renderHeader();renderNavigation();
  renderStage();
 }
 function goToCourseVideos(course,{key}={}) {
  if(!course)return;
- writeAddress(courseVideosAddress(course.id),false,{courseGallery:{key}});
- return openWorkspaceAddress();
+ return navigate({address:courseVideosAddress(course.id),galleryKey:key});
 }
 function focusTutorChat() {
  layout.show('chat');
@@ -492,27 +500,32 @@ function renderHeader(){
  $('#board-panel').hidden=!video&&(head||group)&&!tutorReader?.visible();
  $('#advisor-panel').hidden=!chat||!head||!!tutorReader?.visible();
  if(chat && head)renderAdvisor();
- const scope=ui.view==='files'?library.currentScope():null;
- const title=chat?teacherName(t):video?'视频课堂':ui.view==='files'?'资料库':ui.view==='course'?'课堂空间':'学习安排';
+ const kind=route?.kind;
+ const scope=kind==='files'?route.ids[0]:null;
+ const parent=courses().find(c=>c.id===route?.ids[0]);
+ const conversation=contactPage(kind);
+ const title=conversation?teacherName(t):kind==='records'?'学习记录':kind==='files'?'资料库':
+   kind==='plan'?'学习安排':route&&videoPage(route)?'视频课堂':parent?.name||'我的课程';
  const libraryName=scope==='advisor'?'班主任空间':courses().find(c=>c.id===scope)?.name;
- const archived=archivedChat();
- const courseLabel=video?courseName(videoCourse()??null) : chat&&!head?courseName():'';
- const identity=chat&&(head||courseLabel)?`<span class="classroom-mark" aria-hidden="true">${teacherGlyph(t)}</span>`:'';
+ const archived=conversation?archivedChat():Boolean(parent?.archived);
+ const owner=conversation&&!head?currentCourse():kind==='records'||route&&videoPage(route)?parent:null;
+ const courseLabel=owner?.name||(kind==='course'&&parent?'我的课程':'');
+ const identity=conversation&&(head||courseLabel)?`<span class="classroom-mark" aria-hidden="true">${teacherGlyph(t)}</span>`:'';
  const header=$('#header-title');
- const heading=chat && courseLabel
+ const heading=conversation && courseLabel
    ? `<button id="conversation-details" type="button" aria-haspopup="dialog" title="对话详情"><span>${esc(title)}</span><svg class="ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg></button>`
    : esc(title);
- const titleHtml=`${identity}<div class="classroom-title">${courseLabel?'<span class="classroom-course">'+esc(courseLabel)+'</span>':''}<h1>${heading}</h1></div>${archived?'<span class="archived-caption">已归档</span>':''}`;
+ const titleHtml=`${identity}<div class="classroom-title">${courseLabel?'<span class="classroom-course"><a href="'+esc(owner?courseAddress(owner.id):'#course')+'">'+esc(courseLabel)+'</a> ›</span>':''}<h1>${heading}</h1></div>${archived?'<span class="archived-caption">已归档</span>':''}`;
  if(header._rendered!==titleHtml){
    const focused=header.contains(document.activeElement);
    header.innerHTML=titleHtml;
    header._rendered=titleHtml;
    if(focused)$('#conversation-details',header)?.focus({preventScroll:true});
  }
- document.title=[chat||video?courseLabel:libraryName,title,'Mentory'].filter(Boolean).join(' · ');
+ document.title=[courseLabel||libraryName,title,'Mentory'].filter(Boolean).join(' · ');
  $('#group-files').hidden=!chat||!group||!!tutorReader?.visible();
  renderAdvisorTabs(tutorReader?.visible());
- $('#restore-current-course').hidden=showcase||!archived;
+ $('#restore-current-course').hidden=showcase||!archived||!conversation;
  $('#message-input').placeholder=showcase?'浏览已保存的对话':archived?'恢复课程后可继续对话。':group?'写给大家，或 @ 群里的老师…':'写下问题，或用 @ 引用…';
  layout?.sync(ui.view);
 }
@@ -551,13 +564,9 @@ function savedBoardCaption(submission, messageTime){
 function widgetAddress(teacherId,pageId,blockId) {
  return '#board/'+[teacherId,pageId,blockId].map(encodeURIComponent).join('/');
 }
-function boardAddress() {
- const parts=location.hash.split('/');
- if(parts[0]!=='#board'||parts.length!==4)return null;
- try {
-   const [teacherId,pageId,blockId]=parts.slice(1).map(decodeURIComponent);
-   return teacherId&&pageId&&blockId?{teacherId,pageId,blockId}:null;
- } catch{return null;}
+function boardAddress(){
+ const {kind,ids:[teacherId,pageId,blockId],invalid}=parseAddress(location.hash);
+ return !invalid&&kind==='board'?{teacherId,pageId,blockId}:null;
 }
 function chatHref(teacherId,messageId) {
  return '#chat/'+[teacherId,messageId].filter(Boolean).map(encodeURIComponent).join('/');
@@ -565,136 +574,195 @@ function chatHref(teacherId,messageId) {
 function referenceHref(teacherId,messageId,index) {
  return '#board-submission/'+[teacherId,messageId,...(index==null?[]:[index+1])].map(encodeURIComponent).join('/');
 }
-function referenceAddress() {
- const [route,teacher,message,index,extra]=location.hash.split('/');
- if(route!=='#board-submission'||!teacher||!message||extra!==undefined||
-    index!==undefined&&(!/^[1-9][0-9]*$/.test(index)||!Number.isSafeInteger(Number(index))))return null;
- try{return {teacherId:decodeURIComponent(teacher),messageId:decodeURIComponent(message),index:index==null?0:Number(index)-1};}catch{return null;}
+function referenceAddress(){
+ const {kind,ids:[teacherId,messageId,index],invalid}=parseAddress(location.hash);
+ return !invalid&&kind==='board-submission'?{teacherId,messageId,index:index?Number(index)-1:0}:null;
 }
-function chatAddress() {
- const parts=location.hash.split('/');
- if(parts[0]!=='#chat'||parts.length<2||parts.length>3)return null;
- try {
-   const [teacherId,messageId]=parts.slice(1).map(decodeURIComponent);
-   if(teacherId)return {teacherId,messageId};
- }catch{}
- return null;
+function chatAddress(){
+ const {kind,ids:[teacherId,messageId],invalid}=parseAddress(location.hash);
+ return !invalid&&kind==='chat'?{teacherId,messageId}:null;
 }
+let journal, entry, route, reading, pendingIntent;
+const settingsAddress=id=>addressOf('settings',id?[id]:[]);
+const recordsAddress=id=>addressOf('records',[id]);
+const contactPage=kind=>['chat','board','board-submission'].includes(kind);
+const videoPage=({kind,ids})=>kind==='video'||kind==='course'&&ids[1]==='videos';
+
 function resumeNavigation(){
- if(pendingAddress && !ui.sending && !ui.captureLock){
-   pendingAddress=false;
-   openWorkspaceAddress().catch(handleError);
- }
+ if(pendingIntent && !ui.sending && !ui.captureLock)void navigate(pendingIntent).catch(handleError);
 }
-async function openWorkspaceAddress(){
- const settings=settingsHash();
- if(settingsPage){
-   if(!settingsPage.canLeave()){
-     settingsPage.returning=false;
-     history.pushState(settingsPage.entry,'',settingsPage.address);
-     return;
-   }
-   const resume=settingsPage.resume && settingsPage.source===location.hash;
-   settingsPage.leave();
-   if(resume)return;
- }
- if(settings)return showSettings(settings[1]||'');
- const address=location.hash, request=++navigationRequest;
- if(ui.sending||ui.captureLock){pendingAddress=true;return;}
- pendingAddress=false;
- if(referenceHistory?.address!==address)referenceHistory?.dialog.close();
- if($('#modal').open)closeModal();
- const [path,query]=address.split('?');
- const courseMatch=/^#course(?:\/([^/]+))?$/.exec(path);
- const galleryMatch=/^#course\/([^/]+)\/videos$/.exec(path);
- const videoMatch=/^#video\/([^/]+)\/([^/]+)$/.exec(path);
- if(videoMatch || galleryMatch || path.startsWith('#video/')){
-   let cid,vid;
-   try{
-     cid=decodeURIComponent((videoMatch||galleryMatch)?.[1]??'');
-     if(videoMatch)vid=decodeURIComponent(videoMatch[2]);
-   }catch{}
-   if(vid)return openVideo(cid,vid,query,request,address);
-   const course=courses().find(item=>item.id===cid);
-   if(galleryMatch&&course)return openCourseVideos(course,request,address);
-   toast('这个地址无法打开，已返回课程空间。');
-   const destination=course?courseAddress(course.id):'#course';
-   writeAddress(destination,true);
-   return openCourseHome(course?.id,request,destination);
- }
- const lessonMatch=/^#lesson\/([^/]+)\/([^/]+)$/.exec(path);
- const recordMatch=/^#records\/([^/]+)\/([^/]+)$/.exec(path);
- if(recordMatch)return showRecords(decodeURIComponent(recordMatch[1]),decodeURIComponent(recordMatch[2]));
- if(courseMatch)
-   return openCourseHome(courseMatch[1]&&decodeURIComponent(courseMatch[1]),request,address);
- if(lessonMatch){
-   const courseId=decodeURIComponent(lessonMatch[1]);
-   toast('这个地址无法打开，已返回课程空间。');
-   writeAddress(courseAddress(courseId),true);
-   return openCourseHome(courseId,request);
- }
- if(address==='#plan')return switchView('plan');
- if(address===planLibraryAddress){
-   await switchView('files','advisor',undefined,address);
-   if(ui.view==='files' && library.currentScope()==='advisor' && location.hash===address)await library.openPlan();
+function replacePosition(address,extra={}){
+ if(changingWorkspace||!entry||location.hash!==entry.address)return;
+ entry=journal.remember({...entry,...extra,address});
+ route=parseAddress(address);
+ history.replaceState(entry,'',address);
+}
+function returnToSource(parent){
+ if(entry && journal.read(history.state,location.hash)?.id===entry.id && journal.source(entry)){
+   history.back();
    return;
  }
- if(path==='#files')return switchView('files');
- if(address.startsWith('#files/')){
-   let scope;
-   try{scope=decodeURIComponent(address.slice(7));}catch{return;}
-   if(scope!=='advisor'&&!courses().some(c=>c.id===scope)){
-     toast('这个资料空间已经不可用。');scope='advisor';writeAddress('#files/advisor',true);
-   }
-   return switchView('files',scope);
- }
- const reference=referenceAddress();
- if(reference)return openBoardReference(reference,address);
- const chat=chatAddress();
- if(!chat)return openBoardAddress();
- if(!contacts().some(t=>t.id===chat.teacherId)){
-   await pullState();
-   if(!currentNavigation(request,address))return;
-   if(!contacts().some(t=>t.id===chat.teacherId)){toast('这个对话不在当前学习空间。');return;}
- }
- await selectTeacher(chat.teacherId,{messageId:chat.messageId,keepAddress:true});
+ void navigate({address:parent,replace:true}).catch(handleError);
 }
-function writeAddress(address,replace=false,state=replace?history.state:null) {
- if(location.hash!==address || replace && state!==history.state)
-   history[replace?'replaceState':'pushState'](state,'',address);
+function parentFor({kind,ids:[id,child]}){
+ if(contactPage(kind) && contacts().some(t=>t.id===id))return chatHref(id);
+ if(kind==='plan')return '#plan';
+ if(kind==='files')return addressOf('files',[courses().some(c=>c.id===id)?id:'advisor']);
+ if(kind==='settings')return settingsUnavailable()?chatHref(headTeacher().id):settingsAddress('connection');
+ if(courses().some(c=>c.id===id))return kind==='records'&&child?recordsAddress(id):courseAddress(id);
+ return '#course';
+}
+function validTarget(target){
+ const {kind,ids:[id]}=target;
+ if(target.invalid)return false;
+ if(contactPage(kind))return contacts().some(t=>t.id===id && (kind==='chat'||t.role==='tutor'));
+ if(kind==='settings')return !settingsUnavailable()&&(!id||hasSettingsSection(id));
+ if(kind==='plan'||kind==='files'&&id==='advisor'||kind==='course'&&!id)return true;
+ return courses().some(c=>c.id===id);
+}
+
+async function navigate(intent){
+ if(changingWorkspace)return;
+ if(ui.sending||ui.captureLock){pendingIntent=intent;return;}
+ pendingIntent=null;
+ const request=++navigationRequest;
+ const space=state.getSnapshot().workspace.id;
+ const current=()=>!changingWorkspace && space===state.getSnapshot().workspace.id && request===navigationRequest;
+ const {traverse,initial,options={}}=intent;
+ let {address,replace}=intent;
+ const previous=entry;
+ const incoming=traverse && journal.read(history.state,location.hash);
+ function restore(){
+   if(!current()||!previous||!traverse)return;
+   if(incoming && incoming.index!==previous.index)history.go(previous.index-incoming.index);
+   else history.replaceState(previous,'',previous.address);
+ }
+ if(settingsPage&&!settingsPage.canLeave()){restore();return;}
+ // Switching the side panel does not retire the conversation or its save queue.
+ const requested=parseAddress(address);
+ const inRoom=!requested.invalid && (videoPage(requested)&&hasVideoChat(requested.ids[0]) ||
+   contactPage(requested.kind)&&requested.ids[0]===ui.teacherId&&!interruptedReading);
+ if(!initial && !settingsPage){
+   if(!inRoom && ui.view==='chat' && ui.detail && !await prepareNavigation(request)){restore();return;}
+   if(!current())return;
+   if(ui.video)await pauseArtifactPlayer();
+   if(!current())return;
+ }
+ reading?.abort();
+ reading=new AbortController();
+ if(!address)address=chatHref(headTeacher().id);
+ let target=parseAddress(address);
+ if(target.kind==='files'&&!target.ids.length&&!target.invalid){
+   address=addressOf('files',[libraryScopeForEntry()],target.query);
+   target=parseAddress(address);
+ }
+ if(!target.invalid && !validTarget(target) && !initial && target.kind!=='settings'){
+   try{await pullState({signal:reading.signal});}
+   catch(error){if(!current())return;restore();throw error;}
+   if(!current())return;
+ }
+ if(!validTarget(target)){
+   toast(target.kind==='lesson'?'这个地址无法打开，已返回课程空间。':'这个地址已失效，已返回可用的上一级页面。');
+   address=parentFor(target);
+   target=parseAddress(address);
+   replace=true;
+ }
+ const same=previous?.address===address;
+ const retained=traverse?incoming:(same||replace)&&previous;
+ if(!traverse && previous && !retained){
+   replacePosition(previous.address,{anchor:{focus:document.activeElement?.id,
+     scroll:$(ui.view==='chat'?'#chat-scroll':'#content-view').scrollTop},galleryKey:intent.galleryKey});
+ }
+ const next=retained || journal.create(address,traverse?undefined:entry);
+ const origin=target.kind==='files'?(next.origin || (ui.view==='files'?entry?.origin:ui.view==='chat'&&!initial?ui.teacherId:null)):null;
+ const companion=videoPage(target)&&hasVideoChat(target.ids[0])&&(!traverse || !incoming || incoming.companion===ui.teacherId)?ui.teacherId:null;
+ entry=journal.remember({...next,address,origin,companion,galleryKey:intent.galleryKey??next.galleryKey});
+ route=target;
+ history[traverse||replace||same?'replaceState':'pushState'](entry,'',address);
+ const [id,child]=target.ids;
+ const resume=settingsPage && settingsPage.parked===entry.id && previous.source===address;
+ if(settingsPage && target.kind!=='settings')settingsPage.leave();
+ if(resume){
+   if(ui.video)Object.assign(ui.video,{request,address});
+   if(ui.detail && ui.view==='chat' || ui.view==='plan' || ui.video){
+     renderNavigation();renderHeader();return;
+   }
+ }
+ if(referenceHistory?.address!==address)referenceHistory?.dialog.close();
+ if($('#modal').open)closeModal();
+ if(target.kind==='settings'){
+   showSettings(id,options.returnToDraft,initial?null:previous?.id);
+   renderNavigation();document.title='设置 · Mentory';return;
+ }
+ releaseStaleWorkspaceLock();
+ try{
+   if(target.kind==='video')return await openVideo(id,child,target.query,request,address);
+   if(videoPage(target))return await openCourseVideos(courses().find(c=>c.id===id),request,address);
+   if(target.kind==='course')return await openCourseHome(id,request,address);
+   if(target.kind==='records')return await showRecords(id,child,request,address);
+   if(target.kind==='files'){
+     await enterView('files',id,options.path,request,options);
+     if(!current()||library.currentScope()!==id)return;
+     if(child)await library.openPlan();
+     else if(target.query.has('doc')){
+       const opened=await library.openDocument(target.query.get('doc'),Number(target.query.get('page')));
+       if(current()&&opened===false)replacePosition(addressOf('files',[id]));
+     }
+     return;
+   }
+   if(target.kind==='plan')return await enterView('plan',null,null,request);
+   if(target.kind==='board-submission')return await openBoardReference(referenceAddress(),address,request);
+   if(target.kind==='board')return await openBoardAddress(request);
+   await enterTeacher(id,request,{...options,messageId:child,preserveExpansion:initial&&Boolean(incoming)});
+   if(!current()||ui.detail?.teacher?.id!==id)return;
+   if(options.file)tutorReader.open(options.file.id,options.page?{page:options.page}:null,options.file);
+   else if(target.query.has('doc')){
+     const doc=target.query.get('doc'),file=list(readerCourse()?.materials).find(f=>f.id===doc);
+     if(file)tutorReader.open(doc,{page:Number(target.query.get('page'))||1},file);
+     else{replacePosition(chatHref(id));toast('这份资料已不可用，已返回对话。');}
+   }
+ }catch(error){
+   if(current()&&error.name!=='AbortError')throw error;
+ }finally{
+   if(current()&&traverse&&incoming?.anchor&&!child){
+     const {focus,scroll}=incoming.anchor;
+     $(ui.view==='chat'?'#chat-scroll':'#content-view').scrollTop=scroll;
+     if(focus)document.getElementById(focus)?.focus({preventScroll:true});
+   }
+ }
 }
 function clearBoardAddress() {
  if(boardAddress()){
    interruptedReading=null;
-   writeAddress(chatHref(ui.teacherId),true);
+   replacePosition(chatHref(ui.teacherId));
    const reading=boardReading.measure();
    if(reading)boardReading.mount(ui.renderer,reading,{settle:false});
  }
 }
-async function openBoardReference({teacherId,messageId,index},address) {
+async function openBoardReference({teacherId,messageId,index},address,request) {
  if(referenceHistory?.address===address&&referenceHistory.dialog.open)return;
  if(!teachers().some(t=>t.id===teacherId&&!isHead(t))){
    toast('这间课堂不在当前学习空间。');
    return;
  }
- if(ui.teacherId!==teacherId||ui.view!=='chat'||!ui.detail)
-   await selectTeacher(teacherId,{messageId,keepAddress:true});
- if(ui.teacherId!==teacherId||ui.view!=='chat'||location.hash!==address)return;
+ if(ui.teacherId!==teacherId||ui.view!=='chat'||!ui.detail||ui.video||ui.courseVideos)
+   await enterTeacher(teacherId,request,{messageId});
+ if(ui.teacherId!==teacherId||ui.view!=='chat'||!currentNavigation(request,address))return;
+ renderNavigation();renderHeader();
  if(referenceHistory?.address===address&&referenceHistory.dialog.open)return;
  const source=list(ui.detail?.messages).find(m=>m.id===messageId&&m.role==='user');
  const reference=storedBoardReferences(source)[index];
- if(!reference){toast('找不到这次提问保存的板书引用。');return;}
+ if(!reference){replacePosition(chatHref(teacherId,source?.id));toast('找不到这次提问保存的板书引用。');return;}
  const submission=source.submission;
  let dismissing=false;
  const dialog=openBoardHistory({
-   api,teacherId,messageId,submission,imageUrl:submission?.imageUrl,createdAt:source.createdAt,
+   api:readPage,teacherId,messageId,submission,imageUrl:submission?.imageUrl,createdAt:source.createdAt,
    reference,
    onDismiss:()=>{
      if(dismissing)return;
      dismissing=true;
      if(location.hash!==address){dialog.close();return;}
-     if(history.state?.boardReferenceEntry===address)history.back();
-     else{writeAddress(chatHref(teacherId,messageId),true);dialog.close();}
+     returnToSource(chatHref(teacherId,messageId));
    },
    onClose:()=>{if(referenceHistory?.dialog===dialog)referenceHistory=null;}
  });
@@ -1013,7 +1081,7 @@ function followScroll(scroller) {
 }
 function jumpToMessage(messageId) {
  const node=transcript?.teacher===ui.teacherId && transcript.rows.get(messageId)?.node;
- if(!node){toast('找不到这条对话消息。');return;}
+ if(!node){if(chatAddress()?.messageId)replacePosition(chatHref(ui.teacherId));toast('找不到这条对话消息。');return;}
  node.tabIndex=-1;
  node.focus({preventScroll:true});
  node.scrollIntoView({block:'center',behavior:'auto'});
@@ -1088,7 +1156,7 @@ function bindConversationActions() {
    if(!id)return;
    questionReceipt=null;
    renderQuestionReceipt();
-   if(chatAddress()?.messageId)writeAddress(chatHref(ui.teacherId,id),true);
+   if(chatAddress()?.messageId)replacePosition(chatHref(ui.teacherId,id));
    jumpToMessage(id);
  };
  latest.onclick=()=>{
@@ -1100,7 +1168,7 @@ function bindConversationActions() {
      scroller.focus({preventScroll:true});
    }else input.focus({preventScroll:true});
    scroller.scrollTop=scroller.scrollHeight;
-   if(chatAddress()?.messageId)writeAddress(chatHref(ui.teacherId),true);
+   if(chatAddress()?.messageId)replacePosition(chatHref(ui.teacherId));
    updateLatest();
  };
  window.addEventListener('resize',closeMenu);
@@ -1312,11 +1380,12 @@ async function chooseBoardPage(pageId,persist) {
  return true;
 }
 async function locateWidget(blockId,address) {
+ const request=navigationRequest;
  const renderer=ui.renderer;
  if(!renderer)return;
  const surface=renderer.surface;
  await renderer.ready();
- if(renderer!==ui.renderer||surface!==renderer.surface||ui.view!=='chat'||ui.sending||ui.captureLock||(address&&address!==location.hash))return;
+ if(request!==navigationRequest||renderer!==ui.renderer||surface!==renderer.surface||ui.view!=='chat'||ui.sending||ui.captureLock||(address&&address!==location.hash))return;
  const block=[...surface.querySelectorAll('[data-block-id]')].find(node=>node.dataset.blockId===blockId);
  if(!block)return;
  const area=$('#board-viewport');
@@ -1333,13 +1402,13 @@ function expandBoardWidget() {
  });
  (visible||buttons[0])?.click();
 }
-async function openBoardAddress() {
+async function openBoardAddress(request) {
  const address=location.hash,target=boardAddress();
  if(!target)return;
  if(ui.captureLock||ui.sending){toast('正在保存这次提问，稍后可以打开板书。');return;}
  if(!teachers().some(t=>t.id===target.teacherId&&!isHead(t))){toast('这门课不在当前学习空间。');return;}
- if(ui.teacherId!==target.teacherId||ui.view!=='chat'||!ui.detail||ui.video)await selectTeacher(target.teacherId,{keepAddress:true,skipBoardReading:true});
- if(ui.teacherId!==target.teacherId||ui.view!=='chat'||location.hash!==address)return;
+ if(ui.teacherId!==target.teacherId||ui.view!=='chat'||!ui.detail||ui.video)await enterTeacher(target.teacherId,request,{skipBoardReading:true});
+ if(ui.teacherId!==target.teacherId||ui.view!=='chat'||!currentNavigation(request,address))return;
  closeCourseVideos();
  const sheet=ui.renderer?.board.pages.find(p=>p.id===target.pageId);
  if(!sheet?.blocks.some(b=>b.id===target.blockId&&(b.widget||b.type==='widget'))){
@@ -1350,7 +1419,7 @@ async function openBoardAddress() {
  }
  interruptedReading||=boardReading.measure();
  tutorReader.close();layout.show('side');
- if(await chooseBoardPage(sheet.id,false)&&location.hash===address)await locateWidget(target.blockId,address);
+ if(await chooseBoardPage(sheet.id,false)&&currentNavigation(request,address))await locateWidget(target.blockId,address);
 }
 function fitBoard(){
  const renderer=ui.renderer,panel=$('#board-panel');
@@ -1576,11 +1645,11 @@ function applyArchiveFacts(snapshot,facts){
   renderNavigation();
   renderArchiveAccess();
 }
-async function pullState(){
+async function pullState({signal}={}){
   const order=++workspaceStateRead;
   const accessRead=++agentAccessRead;
-  const result=await api('/api/state?summary=1');
-  if(changingWorkspace)return;
+  const result=await api('/api/state?summary=1',undefined,'GET',{signal});
+  if(changingWorkspace||signal?.aborted)return;
   checkWorkspace(result.workspace.id);
   if(order<appliedWorkspaceState){
     // Request order only governs the rest of the snapshot. A request sent
@@ -1653,8 +1722,9 @@ async function saveAgentAccess(mode,previousMode){
 async function pullTeacher({forceBoard=false}={}){
  if(ui.view!=='chat'||!ui.teacherId)return;
  const id=ui.teacherId,activation=chatActivation,order=++ui.pullId;
- const detail=await api(`/api/teachers/${encodeURIComponent(id)}?summary=1&history=links`);
- if(ui.view!=='chat'||id!==ui.teacherId||activation!==chatActivation||order<ui.appliedId)return;
+ const request=navigationRequest;
+ const detail=await readPage(`/api/teachers/${encodeURIComponent(id)}?summary=1&history=links`);
+ if(request!==navigationRequest||changingWorkspace||detail.teacher?.id!==id||ui.view!=='chat'||id!==ui.teacherId||activation!==chatActivation||order<ui.appliedId)return;
  ui.appliedId=order;ui.detail=detail;
  if(!runOf()){ui.stream='';ui.streamRun=null;}
  renderHeader();renderMessages();renderBoard(forceBoard);renderStage();
@@ -1677,10 +1747,12 @@ async function prepareNavigation(request){
    return false;
  }finally{clearNavigationSave(request);}
 }
-async function selectTeacher(id,{messageId,keepAddress=false,skipBoardReading=false,starterDraft,starterCourse,focusChat=false}={}){
- if(ui.sending||ui.captureLock){toast('正在保存这次提问，稍候即可切换老师。');return;}
- const request=++navigationRequest;picker?.close();
- const address=location.hash, destination=keepAddress?address:chatHref(id,messageId);
+function selectTeacher(id,options={}){
+ return navigate({address:chatHref(id,options.messageId),options});
+}
+async function enterTeacher(id,request,{messageId,preserveExpansion,showReader,skipBoardReading=false,starterDraft,starterCourse,focusChat=false}={}){
+ picker?.close();
+ const destination=location.hash;
  const focusReturnedChat=()=>{
    if(focusChat && currentNavigation(request,destination) && ui.view==='chat' && ui.detail?.teacher?.id===id && !ui.video && !ui.courseVideos)
      focusTutorChat();
@@ -1697,29 +1769,23 @@ async function selectTeacher(id,{messageId,keepAddress=false,skipBoardReading=fa
  };
  if(id===ui.teacherId&&ui.view==='chat'&&ui.detail){
    if(ui.video){
-     await pauseArtifactPlayer();
-     if(!currentNavigation(request,address))return;
      ui.video=null;
      renderStage();
    }
    if(interruptedReading&&!messageId&&!skipBoardReading){
-     if(!await prepareNavigation(request)||request!==navigationRequest)return;
      const reading=interruptedReading;
      interruptedReading=null;
      resumeBoardReading(reading);
    }
    if(boardSaveNavigation)clearNavigationSave(boardSaveNavigation);
-   if(!keepAddress)writeAddress(destination);
+   renderHeader();
    closeCourseVideos();
-   closeNavigation();layout.show('chat');renderNavigation();
+   closeNavigation();layout.show(showReader?'side':'chat');renderNavigation();
    if(messageId)jumpToMessage(messageId);
    openStarter();
    focusReturnedChat();
    return;
  }
- if(!await prepareNavigation(request)||!currentNavigation(request,address))return;
- await pauseArtifactPlayer();
- if(!currentNavigation(request,address))return;
  ui.courseVideos=null;
  ui.video=null;
  tutorReader?.suspend();
@@ -1729,20 +1795,19 @@ async function selectTeacher(id,{messageId,keepAddress=false,skipBoardReading=fa
  interruptedReading=null;
  $('#board-drafts').hidden=true;
  boardSaveStatus('已保存');
- spaces.reveal(contacts().find(t=>t.id===id)?.courseId);
- if(!keepAddress)writeAddress(destination);
+ if(!preserveExpansion)spaces.reveal(contacts().find(t=>t.id===id)?.courseId);
  const workspace=$('#workspace');workspace.inert=true;workspace.setAttribute('aria-busy','true');
  chatActivation=request;ui.teacherId=id;layout.show('chat');ui.forceLatest=!messageId;ui.view='chat';ui.detail=null;ui.stream='';ui.streamRun=null;ui.attachments=[];ui.dirty=false;ui.zoom=0;ui.fitWidth=false;ui.viewPageId=null;localStorage.setItem(workspaceKey('teacher'),id);workspace.hidden=false;$('#content-view').hidden=true;closeNavigation();restoreDraft();renderAttachments();renderNavigation();renderHeader();
  renderRun();
  $('#messages').innerHTML='<p class="empty-line" role="status">正在打开对话…</p>';$('#board-host').style.visibility='hidden';
  try{
    await pullTeacher({forceBoard:true});
-   if(chatActivation===request)await restoreBoardBackup();
+   if(chatActivation===request&&request===navigationRequest)await restoreBoardBackup();
    if(navigationRequest===request&&!messageId&&!skipBoardReading)resumeBoardReading();
  }
- catch(error){if(chatActivation!==request)return;$('#messages').innerHTML='<p class="empty-line">对话暂时无法打开，点击这位老师重试。</p>';ui.detail=null;throw error;}
+ catch(error){if(chatActivation!==request||request!==navigationRequest)return;$('#messages').innerHTML='<p class="empty-line">对话暂时无法打开，点击这位老师重试。</p>';ui.detail=null;throw error;}
  finally{
-   if(chatActivation===request){
+   if(chatActivation===request&&request===navigationRequest){
      workspace.inert=false;workspace.removeAttribute('aria-busy');
      $('#board-host').style.visibility=ui.detail?'':'hidden';
      renderRun();
@@ -2829,13 +2894,9 @@ function editCourseTeacher(course,teacher=null,afterCreate){
 }
 async function refreshLearningNotes(){ await pullState(); if(ui.view==='chat')await pullTeacher(); else if(ui.view==='files')await renderFileView(); }
 let settingsPage;
-const settingsHash = () => /^#settings(?:\/([^/]*))?$/.exec(location.hash);
-function showSettings(tab, returnToDraft=false) {
-  if(settingsUnavailable())return;
+function showSettings(tab,returnToDraft,parked){
   if(settingsPage)return settingsPage.show(tab);
   const host=$('#content-view'), workspace=$('#workspace'), scroll=$('#chat-scroll');
-  const resume=!settingsHash()||!history.state?.learningSource;
-  const source=settingsHash() ? history.state?.learningSource || chatHref(ui.teacherId) : location.hash;
   const focus=document.activeElement, top=scroll.scrollTop, contentTop=host.scrollTop;
   const hidden=host.hidden;
   const layers=[$('.topbar'),workspace];
@@ -2846,33 +2907,18 @@ function showSettings(tab, returnToDraft=false) {
   for(const node of layers)node.inert=true;
   host.hidden=false;
   host.classList.add('settings-open');
-  const route=id=>'#settings'+(id?'/'+id:'');
-  const navigate=id=>{
-    if(location.hash===route(id))return;
-    if(!settingsPage.canLeave())return;
-    writeAddress(route(id),true);
-    settingsPage.address=location.hash;
-    settingsPage.show(id);
-  };
   function back(){
-    if(!settingsPage || settingsPage.returning)return;
-    if(history.state?.settingsEntry){settingsPage.returning=true;history.back();}
-    else {
-      if(!settingsPage.canLeave())return;
-      history.replaceState(null,'',source||location.pathname+location.search);
-      settingsPage.leave();
-    }
+    if(settingsPage)returnToSource(chatHref(headTeacher().id));
   }
-  if(!settingsHash())writeAddress(route(tab),false,{learningSource:source,settingsEntry:true});
   const view=mountSettings(host,{
     origin:$('#header-title').innerText.split('\n')[0]||currentTeacher()?.name||'学习空间',
     getSnapshot:()=>state.getSnapshot(),initialTeacherId:ui.teacherId,api,saveAgentAccess,toast,
     getAgentAccess:()=>state.getSnapshot().config.agentAccess,
     pullState:async()=>{await pullState();await composerModel?.refresh();},
     onSaved:returnToDraft?()=>{back();toast('模型设置已保存，可以发送刚才的提问。');}:undefined,
-    back,navigate,
+    back,navigate:id=>{if(location.hash!==settingsAddress(id))void navigate({address:settingsAddress(id),replace:true}).catch(handleError);},
   });
-  settingsPage={...view,resume,source,back,entry:history.state,address:location.hash,
+  settingsPage={...view,parked,back,
     canLeave:()=>!host.querySelector('[data-unsaved]')||confirm('放弃还没有保存的修改？'),
     leave(){
       view.dispose();
@@ -2891,7 +2937,7 @@ function showSettings(tab, returnToDraft=false) {
 
 function preferencesForm({settings=false,tab,courseId='',returnToDraft=false}={}) {
   if(showcase)return;
-  if(settings)return showSettings(tab??(matchMedia('(max-width:760px)').matches?'':'connection'),returnToDraft);
+  if(settings)return navigate({address:settingsAddress(tab??(matchMedia('(max-width:760px)').matches?'':'connection')),options:{returnToDraft}}).catch(handleError);
   openPreferences({getSnapshot:()=>state.getSnapshot(),initialCourseId:courseId,
     showModal,closeModal,api,refresh:refreshLearningNotes,toast});
 }
@@ -2903,24 +2949,21 @@ function libraryScopeForEntry(){
   if(last==='advisor'||courses().some(c=>c.id===last))return last;
   return 'advisor';
 }
-async function switchView(view,libraryId,libraryPath,address,request=++navigationRequest){
-  if(ui.sending||ui.captureLock){toast('正在保存这次提问，稍候即可切换页面。');return;}
-  releaseStaleWorkspaceLock();
-  const fromAddress=location.hash;
-  if(!await prepareNavigation(request)||request!==navigationRequest)return;
-  await pauseArtifactPlayer();
-  if(!currentNavigation(request,fromAddress))return;
-  const scope=view==='files'?(libraryId||libraryScopeForEntry()):null;
-  if(view==='files'&&ui.view!=='files')libraryOrigin=ui.view==='chat'?ui.teacherId:null;
+function switchView(view,scope,path){
+  const address=view==='files'?addressOf('files',[scope||libraryScopeForEntry()]):view==='plan'?'#plan':chatHref(ui.teacherId);
+  return navigate({address,options:{path}});
+}
+async function enterView(view,scope,path,request,options={}){
+  if(request!==navigationRequest)return;
   ui.courseVideos=null;
   ui.video=null;
   renderStage();
 
   ui.view=view;$('#workspace').hidden=view!=='chat';$('#content-view').hidden=view==='chat';
   closeNavigation();
-  writeAddress(address || (view==='files'?'#files/'+encodeURIComponent(scope):view==='plan'?'#plan':'#chat/'+encodeURIComponent(ui.teacherId)));
+
   renderNavigation();renderHeader();
-  if(view==='files')await library.selectScope(scope,libraryPath);
+  if(view==='files')await library.selectScope(scope,path,options.directory,options.fromTab);
   else if(view==='plan')showPlan();
 }
 async function changeArchive(id,archived){
@@ -2941,10 +2984,7 @@ async function changeArchive(id,archived){
   toast(archived?`「${course.name}」已归档，课堂和资料已保留。`:`「${course.name}」已恢复到在学课程。`);
 }
 const spaces=createCourseSpaces({element:$('#active-tutors'),filter:$('#course-status-filter'),
-  openCourseHome:id=>{
-    writeAddress(courseAddress(id));
-    return openWorkspaceAddress();
-  },
+  openCourseHome:id=>navigate({address:courseAddress(id)}),
   openActions:(id,anchor)=>{
     if(showcase)return;
     const course=courses().find(c=>c.id===id);
@@ -2984,19 +3024,21 @@ const spaces=createCourseSpaces({element:$('#active-tutors'),filter:$('#course-s
   },
   selectTeacher:id=>selectTeacher(id).catch(handleError)});
 const directory=createCourseDirectory({courses,teachers:contacts,showModal,closeModal,selectTeacher,changeArchive,renameCourse,deleteCourse,report:handleError});
-let libraryOrigin;
-const libraryReturn=course=>contacts().find(t=>t.id===libraryOrigin&&t.courseId===course.id)
+
+const libraryReturn=course=>contacts().find(t=>t.id===entry?.origin&&t.courseId===course.id)
   ?? teachers().find(t=>t.id===course.teacherId);
-const libraryTutor=course=>teachers().find(t=>t.id===libraryOrigin&&t.courseId===course.id&&t.role==='tutor')
+const libraryTutor=course=>teachers().find(t=>t.id===entry?.origin&&t.courseId===course.id&&t.role==='tutor')
   ?? teachers().find(t=>t.courseId===course.id&&t.id===course.teacherId&&t.role==='tutor');
-const libraryUpload=course=>currentTeacher()?.courseId===course.id?ui.teacherId:course.teacherId;
-const library = createCourseLibrary({ api, libraryReturn, showModal, closeModal, toast, handleError, refresh: showFiles, getSnapshot:()=>state.getSnapshot(),
+const libraryUpload=course=>libraryReturn(course)?.id??course.teacherId;
+const library = createCourseLibrary({ api, readPage, libraryReturn, showModal, closeModal, toast, handleError, refresh: showFiles, getSnapshot:()=>state.getSnapshot(),
  openGlobalAgreement:()=>preferencesForm(),openCourseAgreement:courseId=>preferencesForm({courseId}),
- openConversation:address=>{
-   if(ui.sending||ui.captureLock)return;
-   writeAddress(address);
-   openWorkspaceAddress().catch(handleError);
+ onPosition:(file,page)=>{
+   if(route?.kind!=='files'||route.ids.length!==1||library.currentScope()!==route.ids[0])return;
+   const pdf=file?.id&&/\.pdf$/i.test(file.name);
+   if(pdf||route.query.has('doc'))replacePosition(addressOf('files',route.ids,pdf?{doc:file.id,page}:undefined));
  },
+ openConversation:address=>navigate({address}).catch(handleError),
+ changeScope:(scope,fromTab)=>navigate({address:addressOf('files',[scope]),options:{directory:true,fromTab}}),
  editPlanDocument:returnToDocument=>planner.editDocument(async()=>{
    if(ui.view==='files' && library.currentScope()==='advisor'){
      await renderFileView();
@@ -3006,43 +3048,50 @@ const library = createCourseLibrary({ api, libraryReturn, showModal, closeModal,
  onScopeChange:scope=>{
    if(ui.view!=='files')return;
    localStorage.setItem(workspaceKey('library-scope'),scope);
-   if(scope!=='advisor' || location.hash!==planLibraryAddress)writeAddress('#files/'+encodeURIComponent(scope));
+
    renderNavigation();renderHeader();
  }, openReader:async(c,file,page)=>{
    if(!file)return;
    closeModal();
    const id=c?libraryTutor(c)?.id:'advisor';
    if(!id){toast('没有可共读的本课私教。',true);return;}
-   await selectTeacher(id);
-   if(ui.view==='chat'&&ui.teacherId===id&&ui.detail)tutorReader.open(file.id,page?{page}:null,file);
- }, isVisible: () => ui.view === 'files' });
+   const address=page&&/\.pdf$/i.test(file.name)?addressOf('chat',[id],{doc:file.id,page}):chatHref(id);
+   await navigate({address,options:{file,page}});
+ }, isVisible: () => route?.kind==='files' && ui.view === 'files' });
 async function showFiles() {
+  const request=navigationRequest;
   await pullState();
-  await renderFileView();
+  if(request===navigationRequest)await renderFileView();
 }
 async function renderFileView() {
-  if (ui.view !== 'files') return;
+  if (ui.view !== 'files'||route?.kind!=='files') return;
   const advisorFiles = list(state.getSnapshot().advisorFiles);
-  await library.render(courses(), advisorFiles, currentCourse()?.id);
+  await library.render(courses(), advisorFiles, currentCourse()?.id,reading.signal);
 }
 async function scanCourse(courseId,button){button.disabled=true;try{const result=await api('/api/scan',{courseId});await showFiles();toast(`已更新目录索引：新增 ${result.imported||0} 份资料。${result.skipped?.length?`另有 ${result.skipped.length} 份未导入。`:''}`);}catch(err){handleError(err);}finally{button.disabled=false;}}
-async function showRecords(courseId,recordId) {
- const address=location.hash;
+async function showRecords(courseId,recordId,request,address){
+ await enterView('records',null,null,request);
+ if(!currentNavigation(request,address))return;
+ const host=$('#content-view');
+ host.innerHTML='<section class="records-page"><button type="button" class="ui-control ui-control--secondary" data-record-return>← 返回</button><div class="learning-records" role="region" aria-label="学习记录">正在读取学习记录…</div></section>';
+ const panel=$('.learning-records',host);
+ $('[data-record-return]',host).onclick=()=>returnToSource(courseAddress(courseId));
  try{
-   const {records=[],...course}=await api('/api/courses/'+encodeURIComponent(courseId));
-   if(location.hash!==address)return;
-   const content=renderLearningRecords(records,{courseId});
-   showModal(course.name+' · 学习记录','这里保留你的原答、老师的反馈和下次继续的位置。',
-     `<div class="learning-records">${content}</div><div class="modal-actions"><button data-close-modal class="ui-control ui-control--secondary">知道了</button></div>`);
+   const {records=[],...course}=await readPage('/api/courses/'+encodeURIComponent(courseId));
+   if(!currentNavigation(request,address)||!panel.isConnected||course.id!==courseId)return;
+   panel.innerHTML=renderLearningRecords(records,{courseId});
    ui.recordTeacherId=course.teacherId;
    ui.recordList=records;
-   if (recordId) {
-     const row=$('[data-record-id="'+CSS.escape(recordId)+'"]');
-     if (!row) {toast('这条学习记录暂时无法打开。',true);return;}
-     row.tabIndex=-1;
-     row.focus();
+   if(recordId){
+     const row=panel.querySelector('[data-record-id="'+CSS.escape(recordId)+'"]');
+     if(!row){replacePosition(recordsAddress(courseId));toast('这条学习记录暂时无法打开。');return;}
+     row.tabIndex=-1;row.focus();
    }
- }catch(error){handleError(error);}
+ }catch(error){
+   if(!currentNavigation(request,address))return;
+   panel.innerHTML='学习记录暂时无法打开。 <button type="button">重试</button>';
+   panel.querySelector('button').onclick=()=>navigate({address}).catch(handleError);
+ }
 }
 function shareLearningRecord(courseId,recordId) {
  const record=ui.recordList?.find(item=>item.id===recordId);
@@ -3128,7 +3177,7 @@ function showSnapshot(imageUrl, messageId, teacherId=ui.teacherId) {
 function scheduleRefresh(){clearTimeout(ui.loadTimer);ui.loadTimer=setTimeout(async()=>{
  try{
    await pullState();
-   if(settingsPage&&['plan','files'].includes(ui.view))return;
+   if(settingsPage)return;
    if(ui.view==='chat')await pullTeacher();
    else if(ui.view==='video'){renderHeader();renderStage();}
    else if(ui.view==='plan')showPlan();
@@ -3189,18 +3238,30 @@ function bindEvents() {
    const button=event.currentTarget;button.disabled=true;
    try{spaces.reveal(course.id);await changeArchive(course.id,false);}catch(error){handleError(error);}finally{button.disabled=false;}
  };
- window.addEventListener('hashchange',()=>workspaceReady.then(ready=>ready&&openWorkspaceAddress()).catch(handleError));
+ let traversal;
+ function traverse(){
+   const hash=location.hash,id=history.state?.id;
+   if(entry?.address===hash && entry.id===id || traversal?.hash===hash && traversal.id===id && traversal.request===navigationRequest)return;
+   const active=traversal={hash,id,request:navigationRequest};
+   workspaceReady.then(ready=>{
+     if(!ready||active!==traversal||hash!==location.hash)return;
+     const opening=navigate({address:hash,traverse:true});
+     active.request=navigationRequest;
+     return opening;
+   }).catch(handleError).finally(()=>{if(active===traversal)traversal=null;});
+ }
+ window.addEventListener('popstate',traverse);
+ window.addEventListener('hashchange',traverse);
+ document.addEventListener('click',event=>{
+   if(event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const link=event.target.closest('a[href^="#"]:not([target]):not([download])');
+   if(!link||!/^#(chat|course|files|plan|video|records|board|board-submission|settings|lesson)([/?]|$)/.test(link.hash))return;
+   event.preventDefault();
+   void navigate({address:link.hash}).catch(handleError);
+ });
  $('#messages').addEventListener('click',event=>{
    const videoAction=event.target.closest('[data-video-action]');
    if(videoAction){void videoJobAction(videoAction).catch(handleError);return;}
-   const boardReference=event.target.closest('[data-board-reference-link]');
-   if(boardReference&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
-     event.preventDefault();
-     const address=boardReference.hash;
-     if(location.hash!==address)history.pushState({...history.state,boardReferenceEntry:address},'',address);
-     openWorkspaceAddress().catch(handleError);
-     return;
-   }
    const mentioned=event.target.closest('[data-open-context]');
    if(mentioned){
      const id=mentioned.dataset.openContext;
@@ -3214,37 +3275,31 @@ function bindEvents() {
    }
    const reference=event.target.closest('[data-plan-reference]');
    if(reference) {
-     const id=reference.dataset.planReference;
+     const id=reference.dataset.planReference,request=navigationRequest;
      void (async()=>{
        await pullState();
+       if(request!==navigationRequest)return;
        if(!state.getSnapshot().plan.items.some(item=>item.id===id)){toast('这条安排已移除，对话中保留了当时的标题。');return;}
        await switchView('plan');
-       if(ui.view==='plan')planner.revealItem(id);
+       if(request+1===navigationRequest&&ui.view==='plan')planner.revealItem(id);
      })().catch(handleError);
      return;
    }
-   const link=event.target.closest('[data-board-location]');
-   if(link&&link.hash===location.hash&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
-     event.preventDefault();openBoardAddress().catch(handleError);
-   }
  });
  layout=bindWorkspaceLayout({isAdvisor:()=>isHead(),isGroup,fitBoard,keepSide:()=>Boolean(boardAddress()||ui.courseVideos)});
- tutorReader=createTutorReader({api,isGroup,isAdvisor:isHead,onSurface:visible=>{
-   if(visible && ui.video){
-     const video=ui.video,address=location.hash,request=++navigationRequest;
-     void Promise.resolve(pauseArtifactPlayer()).then(()=>{
-       if(ui.video!==video || !tutorReader.visible() || !currentNavigation(request,address))return;
-       ui.video=null;
-       if(location.hash.startsWith('#video/'))writeAddress(chatHref(ui.teacherId));
-       renderStage();
-     });
+ tutorReader=createTutorReader({api,onPosition:(doc,page)=>{
+   if(route?.kind==='chat'&&route.query.has('doc')&&ui.teacherId===route.ids[0]){
+     replacePosition(addressOf('chat',route.ids,doc&&page?{doc,page}:undefined));
+   }
+ },isGroup,isAdvisor:isHead,onSurface:visible=>{
+   if(visible && (ui.video||ui.courseVideos)){
+     void selectTeacher(ui.teacherId,{skipBoardReading:true,showReader:true}).catch(handleError);
    }
    if(isGroup()){
      $('#course-modes').hidden=!visible;
      $('#open-reader').hidden=!visible;
    }
-   if(visible && ui.courseVideos)closeCourseVideos();
-   else renderModeTabs(Boolean(ui.courseVideos));
+   renderModeTabs(Boolean(ui.courseVideos));
    $('#workspace').classList.toggle('group-reading',isGroup()&&visible);
    if(isGroup()||isHead()){
      $('#board-panel').hidden=!visible;
@@ -3279,17 +3334,14 @@ function bindEvents() {
    const card=event.target.closest('.course-video-card');
    if(card && !event.button && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey){
      event.preventDefault();
-     const origin={key:card.dataset.galleryKey};
-     history.replaceState({courseGallery:origin},'',location.hash);
-     writeAddress(card.hash,false,{courseGallery:origin});
-     openWorkspaceAddress().catch(handleError);
+     navigate({address:card.hash,galleryKey:card.dataset.galleryKey}).catch(handleError);
      return;
    }
-   if(event.target.closest('[data-course-video-retry]'))openWorkspaceAddress().catch(handleError);
+   if(event.target.closest('[data-course-video-retry]'))navigate({address:location.hash}).catch(handleError);
    if(event.target.closest('[data-course-video-teacher]'))returnToCourseTeacher(course)?.catch(handleError);
  };
  $('#course-modes [data-reader-close]').addEventListener('click',()=>{
-   closeCourseVideos();
+   if(ui.courseVideos)return void selectTeacher(ui.teacherId,{showReader:true}).catch(handleError);
    if(tutorReader?.visible())tutorReader.close();
    else if(ui.video)void videoStageAction('return-teacher').catch(handleError);
    layout.show('side');
@@ -3310,7 +3362,7 @@ installCodeCopy();
  $('#advisor-panel').onclick=e=>{if(e.target.closest('[data-start-course]'))addCourse();if(e.target.closest('#advisor-edit-plan'))switchView('plan').catch(handleError);if(e.target.closest('[data-browse-courses]'))directory.open();const course=e.target.closest('[data-advisor-course]');if(course){
    const selected=courses().find(c=>c.id===course.dataset.advisorCourse);
    if(!selected)return;
-   location.hash=courseAddress(selected.id);
+   navigate({address:courseAddress(selected.id)}).catch(handleError);
  }};$('#pinned-advisor').onclick=e=>{const t=e.target.closest('[data-teacher]');if(t)selectTeacher(t.dataset.teacher).catch(handleError);};$('#add-course').onclick=sidebarAction(addCourse);
  $('#plan-nav').onclick=sidebarAction(()=>switchView('plan'));
  $('#files-nav').onclick=sidebarAction(()=>switchView('files'));
@@ -3323,7 +3375,7 @@ installCodeCopy();
  $('#composer').ondragover=event=>{if(event.dataTransfer.types.includes('Files'))event.preventDefault();};
  $('#composer').ondrop=droppedFiles;
  $('#upload-history').onclick=()=>{closeNavigation();showUploadHistory();void recoverUploads().catch(handleError);};
- $('#modal').addEventListener('click',event=>{
+ for(const host of [$('#content-view'),$('#modal')])host.addEventListener('click',event=>{
    const planBased=event.target.closest('[data-plan-from-record]');
    if(planBased){void planFromRecord(planBased.dataset.planFromCourse,planBased.dataset.planFromRecord).catch(handleError);return;}
    const share=event.target.closest('[data-share-record]');
@@ -3349,6 +3401,11 @@ installCodeCopy();
  });viewport.addEventListener('pointerdown',pointerDown);viewport.addEventListener('pointermove',pointerMove);viewport.addEventListener('pointerup',pointerUp);viewport.addEventListener('pointercancel',pointerUp);viewport.addEventListener('lostpointercapture',pointerUp);viewport.addEventListener('touchmove',e=>{if(ui.tool!=='interact')e.preventDefault()},{passive:false});new ResizeObserver(fitBoard).observe(viewport);
  $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')||e.target.closest('[data-close-modal]'))closeModal();const snap=e.target.closest('[data-record-snapshot]');if(snap)showSnapshot(snap.dataset.recordSnapshot,snap.dataset.historyMessage,snap.dataset.historyTeacher||ui.recordTeacherId||ui.teacherId);const original=e.target.closest('[data-record-message]');if(original){closeModal();selectTeacher(original.dataset.recordTeacher||ui.recordTeacherId||ui.teacherId,{messageId:original.dataset.recordMessage}).catch(handleError);}});
  $('#content-view').onclick=e=>{
+   const snap=e.target.closest('[data-record-snapshot]');
+   if(snap)showSnapshot(snap.dataset.recordSnapshot,snap.dataset.historyMessage,snap.dataset.historyTeacher||ui.recordTeacherId);
+   const original=e.target.closest('[data-record-message]');
+   if(original)selectTeacher(original.dataset.recordTeacher||ui.recordTeacherId,{messageId:original.dataset.recordMessage}).catch(handleError);
+
    const chat=e.target.closest('[data-course-chat]');if(chat?.dataset.courseChat)selectTeacher(chat.dataset.courseChat).catch(handleError);
    const upload=e.target.closest('[data-course-upload]');
    if(upload){
@@ -3356,7 +3413,7 @@ installCodeCopy();
      if(scope!=='advisor'&&!course)return;
      pickUpload({courseId:course?.id??null,teacherId:course?libraryUpload(course):'advisor',attach:false,folder:upload.dataset.folder||''});
    }
-   const record=e.target.closest('[data-course-record]');if(record)showRecords(record.dataset.courseRecord);
+   const record=e.target.closest('[data-course-record]');if(record)navigate({address:recordsAddress(record.dataset.courseRecord)}).catch(handleError);
    const scan=e.target.closest('[data-course-scan]');if(scan)scanCourse(scan.dataset.courseScan,scan);
  };
  $('#board-widget-open').addEventListener('click',expandBoardWidget);
@@ -3402,32 +3459,15 @@ installCodeCopy();
 }
 window.MindAlongBoard={captureSubmission, get board(){return clone(ui.renderer?.board);}};
 async function openInitialSurface(){
- const address=location.hash,request=navigationRequest;
- if(/^#(?:course(?:\/|\?|$)|video(?:\/|\?|$))/.test(address))return openWorkspaceAddress();
- renderHeader();
- restoreDraft();
- if(ui.teacherId){
-   try{await pullTeacher({forceBoard:true});}
-   catch(error){
-     if(currentNavigation(request,address)){
-       $('#messages').innerHTML='<p class="empty-line">对话暂时无法打开，点击这位老师重试。</p>';
-       handleError(error);
-     }
-     return;
-   }
-   if(!currentNavigation(request,address))return;
-   await restoreBoardBackup();
-   if(!currentNavigation(request,address))return;
-   if(!boardAddress()&&!chatAddress()?.messageId&&!referenceAddress())resumeBoardReading();
-   renderAttachments();
- }else{
+ journal=createJournal(state.getSnapshot().workspace.id,sessionStorage);
+ if(!ui.teacherId&&!location.hash){
    $('#messages').innerHTML=welcomeHtml();
    ui.renderer=new BoardRenderer($('#board-host'));
    ui.renderer.render(emptyBoard());
    fitBoard();
+   return;
  }
- if(address)return openWorkspaceAddress();
- if(ui.teacherId)writeAddress(chatHref(ui.teacherId),true);
+ return navigate({address:location.hash||chatHref(ui.teacherId),initial:true,traverse:true});
 }
 async function boot(){
  if(showcase){

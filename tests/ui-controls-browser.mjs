@@ -479,6 +479,16 @@ try {
     await page.locator('#board-viewport').waitFor();
     assert.equal(await gallery.count(),0);
   }
+  // Deliver a response even if the caller aborts, to exercise both guards.
+  await desktop.evaluate(()=>{
+    const original=window.fetch;
+    window.fetch=(url,options)=>{
+      if(!String(url).startsWith('/api/video-classrooms?'))return original(url,options);
+      window.fetch=original;
+      options.signal.addEventListener('abort',()=>window.cancelledGallery=true,{once:true});
+      return original(url,{...options,signal:undefined});
+    };
+  });
   const {promise:releaseRead,resolve:finishRead}=Promise.withResolvers();
   await desktop.route('**/api/video-classrooms?*',async route=>{
     await releaseRead;
@@ -490,6 +500,7 @@ try {
   const lateResponse=desktop.waitForResponse(base+'/api/video-classrooms?'+new URLSearchParams({courseId:emptyCourse.id}));
   finishRead();
   await (await lateResponse).finished();
+  assert.equal(await desktop.evaluate(()=>window.cancelledGallery),true);
   await desktop.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await galleryOf(desktop).count(),0);
   assert.equal(await desktop.locator('#open-course-video').getAttribute('aria-pressed'),'false');

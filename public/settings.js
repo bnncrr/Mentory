@@ -34,6 +34,8 @@ const groups = [
   ]],
 ];
 
+export const hasSettingsSection=id=>groups.some(([,items])=>items.some(([key])=>key===id));
+
 export function mountSettings(host, context) {
   const page = document.createElement('section');
   const narrow = matchMedia('(max-width: 760px)');

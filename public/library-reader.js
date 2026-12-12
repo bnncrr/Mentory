@@ -36,7 +36,7 @@ function saveDownload(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-export function createLibraryReader({api}) {
+export function createLibraryReader({api,onPosition}) {
   const scopes = new Map();
   let current, workspace, uid = 0;
 
@@ -165,6 +165,7 @@ export function createLibraryReader({api}) {
     }
   }
   function showCatalog(state, focus = true) {
+    if(focus&&current===state)onPosition?.();
     state.layout.dataset.directory = 'true';
     save(state);
     if (focus) {
@@ -192,6 +193,7 @@ export function createLibraryReader({api}) {
       item.control.setAttribute('aria-selected', String(active));
       item.group.classList.toggle('current', active);
     }
+    if(focus&&current===state&&!state.restoring)onPosition?.(tab.file,tab.pdfPage);
     if (focus) tab.control.focus({preventScroll:true});
     reveal(state,tab);
     markSelection(state);
@@ -412,7 +414,7 @@ export function createLibraryReader({api}) {
         const query = new URLSearchParams(options.excerptQuery);
         if (query.get('id')) {
           query.set('page', String(tab.pdfPage));
-          const data = await api('/api/materials/page?'+query);
+          const data = await api('/api/materials/page?'+query,undefined,'GET',{signal});
           if (signal.aborted) return;
           const pager = node('div', 'lib-reader-pager');
           const prev = button('‹'), next = button('›');
@@ -421,6 +423,7 @@ export function createLibraryReader({api}) {
           const jump = async (step, controlIndex) => {
             tab.pdfPage = Math.min(data.pages,Math.max(1,step));
             sheet.scrollTop = tab.scroll = 0;
+            if(state===current&&tab===state.active)onPosition?.(tab.file,tab.pdfPage);
             save(state);
             await draw(state, tab);
             if (state.active !== tab || !tab.page.isConnected || document.activeElement !== document.body) return;

@@ -98,10 +98,10 @@ function renderPlan(plan, courses) {
   return article;
 }
 
-export function createCourseLibrary({ api, libraryReturn, showModal, closeModal, toast, handleError, refresh, isVisible, openReader, openConversation, getSnapshot, openGlobalAgreement, openCourseAgreement, editPlanDocument, onScopeChange }) {
+export function createCourseLibrary({ api, readPage, onPosition, libraryReturn, showModal, closeModal, toast, handleError, refresh, isVisible, openReader, openConversation, changeScope, getSnapshot, openGlobalAgreement, openCourseAgreement, editPlanDocument, onScopeChange }) {
   let scope, course, records=[], docs=[], trash=[], allCourses=[], filter='', version=0, listVersion=0;
   let tree=null, currentPath='', searchTimer;
-  const reader=createLibraryReader({api});
+  const reader=createLibraryReader({api,onPosition});
   const memoryDirectories=new Map(), memoryRequests=new Map();
   const paths=new Map(), view=document.querySelector('#content-view'), modal=document.querySelector('#modal-content');
   function rememberDirectory(id,path){
@@ -287,8 +287,10 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
         if(url.origin!==location.origin)return false;
         const sourceRoute=new URL(file.url,location.origin).pathname.replace(/\/file$/,'/source');
         if(url.pathname===sourceRoute && url.searchParams.has('source')){
-          void api(url.pathname+url.search).then(({teacherId,messageId})=>
-            openConversation?.('#chat/'+[teacherId,messageId].map(encodeURIComponent).join('/'))).catch(handleError);
+          const ticket=version;
+          void readPage(url.pathname+url.search).then(({teacherId,messageId})=>{
+            if(ticket===version&&isVisible())return openConversation('#chat/'+[teacherId,messageId].map(encodeURIComponent).join('/'));
+          }).catch(error=>{if(error.name!=='AbortError')handleError(error);});
           return true;
         }
         let target=listedMemory().find(item=>item.scope===file.scope && new URL(item.url,location.origin).href===url.href);
@@ -369,7 +371,7 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
     if(element?.hasAttribute('data-lib-document'))return '[data-lib-document="'+CSS.escape(element.dataset.libDocument)+'"]';
     return '';
   }
-  async function render(courses, advisorFiles, currentCourseId) {
+  async function render(courses, advisorFiles, currentCourseId, signal) {
     const ticket=++version;
     allCourses=courses;
     if(scope!=='advisor'&&!courses.some(c=>c.id===scope))setScope(courses.find(c=>c.id===currentCourseId)?.id||'advisor');
@@ -377,12 +379,12 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
     ++listVersion;
     let data={},directory=null;
     if(selected){
-      [data,directory]=await Promise.all([api('/api/courses/'+encodeURIComponent(scope)+'/library'),api(queryPath(scope,rememberedDirectory(scope),filter))]);
+      [data,directory]=await Promise.all([readPage('/api/courses/'+encodeURIComponent(scope)+'/library'),readPage(queryPath(scope,rememberedDirectory(scope),filter))]);
     }else if(scope==='advisor'){
-      directory=await api(queryPath(scope,rememberedDirectory(scope),filter));
+      directory=await readPage(queryPath(scope,rememberedDirectory(scope),filter));
       data.trash=directory.trash;
     }
-    if(ticket!==version||!isVisible())return;
+    if(ticket!==version||!isVisible()||signal.aborted)return;
     course=selected;tree=directory;currentPath=directory?.path||'';
     if(directory)rememberDirectory(scope,currentPath);
     records=scope==='advisor'?advisorFiles.map(file=>({...file,folder:file.indexSection??''})):[];
@@ -614,7 +616,7 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
     if ('treeMore' in data)turnDirectory({append:true}).catch(handleError);
     if (data.libScope) {
       const fromTab=Boolean(button.closest('.lib-courses'));
-      if(!fromTab || scope!==data.libScope)selectScope(data.libScope,undefined,true,fromTab).catch(handleError);
+      if(!fromTab || scope!==data.libScope)changeScope(data.libScope,fromTab).catch(handleError);
       return;
     }
     if ('retryMemory' in data)void loadMemory(view.querySelector('[data-memory-files]'),scope);
@@ -650,6 +652,11 @@ export function createCourseLibrary({ api, libraryReturn, showModal, closeModal,
       emptyMessage:'还没有长期记忆条目。你和老师确认过的学习习惯、薄弱点和重要事项会整理到这里，你可以查看来源并请老师更正。'
     });
   }
-  return { render, click, selectScope, openPlan:()=>preview(planFile), openAgreement:()=>preview(agreementFile),
+  function openDocument(id,page){
+    const file=filename(id);
+    if(!file){toast('当前目录中没有这份资料。');return false;}
+    return preview(file,{page});
+  }
+  return { render, click, selectScope, openDocument, openPlan:()=>preview(planFile), openAgreement:()=>preview(agreementFile),
     openMemory, currentScope:()=>scope };
 }

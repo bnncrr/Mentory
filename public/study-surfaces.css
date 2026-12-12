@@ -228,3 +228,7 @@
   .activity-stat { gap:6px; }
   .activity-stat > span { width:auto; font-size:var(--text-xs); }
 }
+
+.classroom-course a { color: inherit; text-decoration: none; }
+.classroom-course a:hover { text-decoration: underline; }
+.records-page { max-width: 880px; margin: auto; padding: var(--space-16); }

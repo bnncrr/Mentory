@@ -22,7 +22,7 @@ export function renderReadingMarkdown(text,base) {
   return template.content;
 }
 
-export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course,teacherId,locked,toast,refresh,onDraft,onQuote,openFileLibrary,uploadAdvisorFile,openAdvisorDocument}) {
+export function createTutorReader({api,onPosition,onOpen,onSurface,isGroup,isAdvisor,course,teacherId,locked,toast,refresh,onDraft,onQuote,openFileLibrary,uploadAdvisorFile,openAdvisorDocument}) {
   const panel=document.querySelector('#tutor-reader'), toggle=document.querySelector('#open-reader');
   const board=panel.closest('#board-panel'), fileRow=board.querySelector('.reader-file-row');
   const rail=fileRow.querySelector('.reader-file-tabs');
@@ -105,6 +105,7 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
     else showDirectory();
   }
   function close() {
+    onPosition?.();
     suspended='';
     const restoreFocus=board.contains(document.activeElement);
     remember();setSurface('');
@@ -389,7 +390,9 @@ export function createTutorReader({api,onOpen,onSurface,isGroup,isAdvisor,course
       const original=t.originalAttachment;
       const query=new URLSearchParams(original ? position : {courseId:owner,id:selected,...position});
       const page=await api((original ? original+'/page?' : '/api/materials/page?')+query);
-      if(ticket!==sequence||panel.hidden)return;data=page;display(locate);
+      if(ticket!==sequence||panel.hidden)return;
+      if(!historical)onPosition?.(nextId,page.kind==='pdf'?page.page:null);
+      data=page;display(locate);
     }catch(error){if(ticket===sequence){panel.querySelector('[data-reader-sheet]').innerHTML='预览未能打开。 <button data-reader-reload>重试</button>';messageArea(error);}}
   }
   function activate(tab,ref) {
