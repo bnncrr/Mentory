@@ -285,7 +285,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
   const transferPrefix='.upload-transfer-';
   async function recoverTransfers(draft){
     for(const entry of await fs.readdir(dataDir,{withFileTypes:true})){
-      if(!entry.name.startsWith(transferPrefix))continue;
+      if(!entry.name.startsWith(transferPrefix) ||
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(entry.name.slice(transferPrefix.length)))continue;
       if(!entry.isFile())throw Error('资料移动记录无效。');
       const journal=path.join(dataDir,entry.name);
       const {id,sha256,courseId,files}=JSON.parse(await fs.readFile(journal,'utf8'));

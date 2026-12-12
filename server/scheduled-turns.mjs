@@ -32,10 +32,20 @@ export function nativeOccurrences(message) {
 // after native delivery, using the same run store as ordinary messages.
 export function createScheduledTurns({ store, launch, claim, turnTarget, onQueued, onError, enabled = () => true, eligible = () => true }) {
   const completions = new Map();
+  const retries = new Map();
+  function failed(run, error) {
+    if (store.getRun(run.id)?.status === scheduledPending) {
+      const delay = Math.min(60000, (retries.get(run.id)?.delay ?? 500) * 2);
+      retries.set(run.id, { delay, until: Date.now() + delay });
+    }
+    onError(error);
+  }
   let timer, draining, closed = false;
 
   function wake() {
-    if (closed || timer || draining || !enabled() || !store.getScheduledRuns().some(run=>eligible(run.teacherId))) return;
+    if (closed || timer || draining || !enabled() || !store.getScheduledRuns().some(run=>{
+      try { return eligible(run.teacherId); } catch { return true; }
+    })) return;
     timer = setTimeout(() => {
       timer = undefined;
       draining = drain().catch(onError).finally(() => { draining = undefined; wake(); });
@@ -91,12 +101,14 @@ export function createScheduledTurns({ store, launch, claim, turnTarget, onQueue
   async function drain() {
     for (const run of store.getScheduledRuns()) {
       if (closed) return;
-      if (!eligible(run.teacherId)) continue;
-      const release = claim(run.teacherId);
-      if (!release) continue;
+      if (retries.get(run.id)?.until > Date.now()) continue;
+      let release;
       // A queued reminder can survive a settings change. Bind the actual
       // conversation/model selection at launch, just like a new student turn.
       try {
+        if (!eligible(run.teacherId)) continue;
+        release = claim(run.teacherId);
+        if (!release) continue;
         const target = await turnTarget(run.teacherId);
         if (closed || !eligible(run.teacherId) || store.getRun(run.id)?.status !== scheduledPending) { release(); continue; }
         const current = await store.updateRun(run.id, target);
@@ -104,14 +116,21 @@ export function createScheduledTurns({ store, launch, claim, turnTarget, onQueue
         const job = launch(current);
         const settle = () => {
           release();
+          retries.delete(run.id);
           completions.get(run.id)?.resolve();
           completions.delete(run.id);
           wake();
         };
-        void job.then(settle, error => { settle(); onError(error); });
+        void job.then(settle, error => {
+          if (store.getRun(run.id)?.status === scheduledPending) {
+            release();
+            failed(run, error);
+            wake();
+          } else { settle(); onError(error); }
+        });
       } catch (error) {
-        release();
-        throw error;
+        release?.();
+        failed(run, error);
       }
     }
   }
@@ -124,6 +143,7 @@ export function createScheduledTurns({ store, launch, claim, turnTarget, onQueue
       return true;
     });
     if (cancelled) {
+      retries.delete(runId);
       completions.get(runId)?.resolve();
       completions.delete(runId);
     }

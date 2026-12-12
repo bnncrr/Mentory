@@ -9,6 +9,19 @@ import { teachingTools } from '../server/teaching-tools.mjs';
 import { inspectCollection } from '../server/source-collections.mjs';
 import { legacyWelcome, legacyWelcomeTexts } from './fixtures/legacy-advisor-welcome.mjs';
 
+test('启动只回放正式的资料移动日志，保留中断的临时文件', async t=>{
+  const dataDir=await fs.mkdtemp(join(tmpdir(),'mentory-journal-'));
+  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  await createStore({dataDir}).init();
+  const file=join(dataDir,'.upload-transfer-'+crypto.randomUUID());
+  await fs.writeFile(file+'.tmp','{');
+  await fs.writeFile(file+'.empty.tmp','');
+  await createStore({dataDir}).init();
+  assert.equal(await fs.readFile(file+'.tmp','utf8'),'{');
+  await fs.writeFile(file,'{');
+  await assert.rejects(createStore({dataDir}).init(),SyntaxError);
+});
+
 test('from zero, advisor creates four courses, saves scoped agreements and imports the four source collections', async t=>{
   const root = await fs.mkdtemp(join(tmpdir(),'mentory-from-zero-'));
   t.after(()=>fs.rm(root,{recursive:true,force:true}));

@@ -395,10 +395,17 @@ test('HTTP截图失败重试使用原固定画面，并发重试只创建一个�
   const board = f.app.store.getBoard(teacher.id);
   board.pages[0].notes.push({ id: 'original-note', text: '原提交圈住的条件', x: 20, y: 100, color: '#c33' });
   const submission = { board, pageId: board.currentPageId, viewport: { width: 480, height: 550, scrollX: 0, scrollY: 80 }, captureScale: 0.48 };
+  const saveTurn = f.app.store.saveTurnWithMessage;
+  let firstWrite;
+  f.app.store.saveTurnWithMessage = async (...args) => {
+    await saveTurn(...args);
+    firstWrite = f.app.store.getRun(args[0].id);
+  };
   const first = await f.request('/api/messages', { teacherId: teacher.id, text: '请看我圈住的条件', submission, requestId: 'capture-fixed-draft' });
   assert.equal(first.status, 500);
   const failed = Object.values(f.app.store.getSnapshot().runs).find(run => run.requestId === 'capture-fixed-draft');
   assert.equal(failed.status, 'error');
+  assert.deepEqual(firstWrite.submissionDraft, submission);
   assert.equal(failed.failurePhase, 'capture');
   assert.equal(failed.submissionDraft.board.pages[0].notes[0].text, '原提交圈住的条件');
   const laterBoard = f.app.store.getBoard(teacher.id);

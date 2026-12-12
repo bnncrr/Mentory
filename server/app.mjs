@@ -968,8 +968,7 @@ export async function createApp(overrides={}) {
     let run={id:runId,...turnTarget(modelSelection),supportsImages,...(trial?{origin:'showcase-trial',model:modelSelection.model}:{}),teacherId:teacher.id,requestId,status:'capturing',userMessageId:randomUUID(),assistantMessageId:randomUUID(),createdAt:new Date().toISOString(),
       ...(groupTeacherIds && {groupPendingTeacherIds:groupTeacherIds}),
       ...(answer?{cardAnswer:answer.reply}:{}),
-      ...(submitted||hasBoardReferences?{failurePhase:'capture'}:{}),
-      ...(hasBoardReferences?{submissionDraft:captureDraft(submitted??currentBoard)}:{})};
+      ...(submitted||hasBoardReferences?{failurePhase:'capture',submissionDraft:captureDraft(submitted??currentBoard)}:{})};
     let message={id:run.userMessageId,role:'user',modelSelection,...(trial?{source:{kind:'showcase-student',trial:true}}:{}),text,attachments,references,...(contextReferences.length?{contextReferences}:{}),...(planReference?{planReference}:{}),...(courseReference?{courseReference}:{}),runId:run.id,status:'complete',
       ...(groupTeacherIds && {groupTeacherIds}),
       ...referenceFields,

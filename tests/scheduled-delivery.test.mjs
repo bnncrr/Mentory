@@ -46,6 +46,28 @@ test('定时交付按原生任务和发生时间去重，包括崩溃后的部�
   await turns.close();
 });
 
+test('选模型和启动失败分别退避，后续任务照常执行',async t=>{
+  const runs=['model','launch','good'].map(id=>({id,teacherId:id,status:scheduledPending}));
+  const errors=[], launched=[], released=[];
+  const store={getScheduledRuns:()=>runs.filter(r=>r.status===scheduledPending),
+    getRun:id=>runs.find(r=>r.id===id),updateRun:async id=>store.getRun(id)};
+  const turns=createScheduledTurns({store,claim:id=>()=>released.push(id),
+    turnTarget:id=>{if(id==='model'&&!errors.length)throw Error(id);return {};},
+    launch:async run=>{
+      if(run.id==='launch'&&errors.length===1)throw Error(run.id);
+      launched.push(run.id);
+      run.status='complete';
+    },onError:error=>errors.push(error.message)});
+  t.after(()=>turns.close());
+  turns.wake();
+  await until(()=>launched.includes('good'),'健康任务');
+  await delay(250);
+  assert.deepEqual(errors,['model','launch']);
+  assert.deepEqual(launched,['good']);
+  assert.equal(released.length,3);
+  await until(()=>launched.length===3,'失败任务独立重试');
+});
+
 test('归档期间的定时任务留在原对话并等待恢复',async t=>{
   const root=await fs.mkdtemp(path.join(tmpdir(),'mentory-archived-task-'));
   const store=await createStore({dataDir:root}).init();
