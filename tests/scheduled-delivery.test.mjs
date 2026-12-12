@@ -212,4 +212,22 @@ test('真实 DSH 定时任务从停服后唤醒原群，忙碌私聊排队后恢
   assert.equal(app.store.getMessage(teacher.id, completed.assistantMessageId).text, '私聊定时事项现已处理。');
   const privateResult = (await api(taskRoute + '?teacherId=' + teacher.id)).tasks.find(task => task.id === teacherTask.id);
   assert.equal(privateResult.lastDelivery.messageId, queued.source.nativeMessageId);
+
+  const cancelled='CANCEL_BEFORE_LAUNCH：不应调用模型';
+  const update=app.store.updateRun;
+  const bound=Promise.withResolvers(),release=Promise.withResolvers();
+  app.store.updateRun=async(id,patch)=>{
+    const result=await update(id,patch);
+    if(result.status===scheduledPending && result.modelSelection){
+      bound.resolve(id);
+      await release.promise;
+    }
+    return result;
+  };
+  await arm(teacher.id,'领取时取消',cancelled,Date.now()+1200);
+  const id=await bound.promise;
+  try{await api('/api/runs/'+id+'/cancel',{});}finally{release.resolve();}
+  await delay(250);
+  assert.equal(app.store.getRun(id).status,'cancelled');
+  assert.ok(!wire.some(item=>item.latest?.includes(cancelled)));
 });

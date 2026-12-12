@@ -142,3 +142,28 @@ test('原生教具保留完整文档和 SVG，公式依赖由宿主处理',()=>{
     assert.throws(()=>validateWidgetDocument('<html><head></head><body>'+prohibited+'</body></html>'),{status:400});
   }
 });
+
+test('保持项目学习事件订阅时关停服务会结束 SSE 并释放学习空间',async t=>{
+  const {portableFixture}=await import('./fixtures/classroom-portable.mjs');
+  const f=await portableFixture(t);
+  const room=await f.createRoom({edit:manifest=>{
+    manifest.scenes.find(scene=>scene.type==='pbl').content={type:'pbl',projectV3:localProjectRef};
+  }});
+  const base=await f.app.listen();
+  const {artifactId,version}=room.metadata;
+  const project=input=>fetch(base+room.url+'/stage/project',{method:'POST',
+    headers:{'content-type':'application/json','x-mentory-workspace':f.store.getWorkspace().id},
+    body:JSON.stringify({artifactId,version,sceneId:'scene-pbl',...input}),signal:AbortSignal.timeout(5000)});
+  const view=await (await project({method:'POST',endpoint:'study',payload:{action:'open'}})).json();
+  assert.ok(view.id,JSON.stringify(view.error));
+  const response=await project({method:'GET',endpoint:'events',params:{id:view.id}});
+  const reader=response.body.getReader();
+  assert.match(new TextDecoder().decode((await reader.read()).value),/^event: learning/);
+  const ended=reader.read();
+  await f.app.close();
+  assert.equal((await ended).done,true);
+  assert.equal(f.app.server.listening,false);
+  const {acquireDataLock}=await import('../server/data-lock.mjs');
+  const lock=await acquireDataLock(f.store.dataDir);
+  await lock.close();
+});

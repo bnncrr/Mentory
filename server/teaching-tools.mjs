@@ -126,6 +126,27 @@ export function teachingTools({store,teacher,course,run,signal,emit,consultTeach
     }
     return message;
   };
+  function studentMaterial(args,move=false){
+    const student=directStudentMessage();
+    const target=store.getCourse(args.courseId);
+    const selected=new Set([student.courseReference?.id,...(student.contextReferences??[])
+      .filter(ref=>ref.type==='course').map(ref=>ref.id)].filter(Boolean));
+    if(!selected.size){
+      const text=student.text?.normalize('NFKC');
+      for(const entry of store.getCourseDirectory()){
+        if(text?.includes(entry.name.normalize('NFKC')))selected.add(entry.id);
+      }
+    }
+    if(!student.text?.trim() || (!move && selected.size!==1) || !selected.has(target.id) || target.archived)
+      throw Error('请核对学生这条消息明确指定的在学课程。');
+    const upload=student.attachments?.find(file=>file.id===args.materialId);
+    const reference=student.references?.find(ref=>ref.materialId===args.materialId && ref.scope==='file' && ref.courseId==='advisor');
+    const file=store.findUploadedOriginal(args.materialId);
+    if(!file || !move && file.directory || (file.locationCourseId && file.locationCourseId!==target.id) ||
+        file.sha256!==(upload??reference)?.sha256)
+      throw Error('只能交接学生在这条消息提供或明确引用的一件班主任原件。');
+    return {target,file,student};
+  }
   const tool = (name,description,parameters,execute) => ({name,description,parameters,execute:async (args,execution)=>{
     signal?.throwIfAborted();execution?.signal?.throwIfAborted();
     if (run.delegation && name === 'course_progress' && args.markdown !== undefined) throw Error('征询时只能读取课程进度。');
@@ -605,29 +626,12 @@ export function teachingTools({store,teacher,course,run,signal,emit,consultTeach
       ...obj({courseId:str('学生选定的课程编号'),materialId:str('本轮附件或明确引用的班主任文件编号')}),
       required:['courseId','materialId'],
     },async (args,execution)=>{
-      const student=directStudentMessage();
-      const target=store.getCourse(args.courseId);
-      const selected=new Set([student.courseReference?.id,...(student.contextReferences??[])
-        .filter(ref=>ref.type==='course').map(ref=>ref.id)].filter(Boolean));
-      if(!selected.size){
-        const text=student.text?.normalize('NFKC');
-        for(const entry of store.getCourseDirectory()){
-          if(text?.includes(entry.name.normalize('NFKC')))selected.add(entry.id);
-        }
-      }
-      if(!student.text?.trim() || selected.size!==1 || !selected.has(target.id) || target.archived)
-        throw Error('请核对学生这条消息明确指定的在学课程。');
-      const upload=student.attachments?.find(file=>file.id===args.materialId);
-      const reference=student.references?.find(ref=>ref.materialId===args.materialId && ref.scope==='file' && ref.courseId==='advisor');
-      const file=store.findUploadedOriginal(args.materialId);
-      if(!file || file.directory || (file.locationCourseId && file.locationCourseId!==target.id) ||
-          file.sha256!==(upload??reference)?.sha256)
-        throw Error('只能交接学生在这条消息提供或明确引用的一件班主任原件。');
+      const {target,file,student}=studentMaterial(args);
       return execution.openCourseWorkspace(target,file,student.id);
     }),
     tool('route_material','把学生明确要求归课的班主任附件原样移动到指定课程并登记。每件文件使用一次，按文件编号和课程编号定位。原消息仍指向同一份原件。',obj({materialId:str('文件编号'),courseId:str('目标课程编号')}),async (args,execution)=>{
       if(teacher.id!=='advisor')throw new Error('跨课移动由班主任办理。');
-      if(run.userMessageId)directStudentMessage();
+      studentMaterial(args,true);
       const result=await store.routeMaterial(args,{signal:execution?.signal??signal});
       return {...materialReceipt(result),path:result.path};
     }),

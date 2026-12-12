@@ -88,4 +88,21 @@ test('同课交接经原生投递保留授权范围、一次性回执和双向�
   await start();
   await replay();
   assert.equal(f.calls.length,consumed);
+
+  const retry={...request,stuckPoint:'常数项为什么也要乘五？'};
+  f.queue.push(()=>{throw Error('模拟已投递后的推理失败');});
+  const failed=await f.api(url,retry);
+  for(let i=0;i<300 && f.app.store.getRun(failed.runId).status!=='error';i++)
+    await new Promise(resolve=>setTimeout(resolve,20));
+  const previous=f.app.store.getRun(failed.runId);
+  assert.equal(previous.status,'error');
+  assert.ok(previous.evidence.some(event=>event.status==='delegated'));
+  f.queue.push({text:'因为五乘以整个括号。'});
+  const again=await f.api(url,retry);
+  assert.equal(again.duplicate,undefined);
+  assert.equal(again.runId,failed.runId);
+  const recovered=await f.finished(again.runId);
+  assert.equal(recovered.userMessageId,previous.userMessageId);
+  assert.equal(f.app.store.getMessages(target.id).filter(m=>m.text===retry.stuckPoint).length,1);
+  assert.equal((await f.api(url,retry)).duplicate,true);
 });

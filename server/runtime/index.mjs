@@ -1144,12 +1144,15 @@ export async function createRuntime({store,config={},pinnedKey}) {
         exchangeId=submittedExchangeId=delegation.requestId;
         run.authorizedHandoff={exchangeId,evidence:authorizedHandoff};
         const request=bots.requestIdentity({caller:sender.bot.id,context:'chat',name:exchangeId,payload:{to:bot.id,exchangeId}});
-        const admission=await bots.admitRequest(request,()=>{
+        const deliver=(retried=false)=>{
           aborted(signal);
           return bots.deliver({fromId:sender.bot.id,toId:bot.id,sessionId,role:'request',audience:'user',exchangeId,
-            text:'学生确认的同课接手请求 '+exchangeId});
-        });
-        if(admission.status!=='sent')throw Error('接手请求已有原生回执，请查看原对话。');
+            retried,text:'学生确认的同课接手请求 '+exchangeId});
+        };
+        const admission=await bots.admitRequest(request,deliver);
+        // A native retry reuses the exchange and does not append a second ledger entry.
+        if(delegation.retry && ['replay','expired','uncertain'].includes(admission.status))await deliver(true);
+        else if(admission.status!=='sent')throw Error('接手请求已有原生回执，请查看原对话。');
         onEvent({type:'status',status:'delegated',fromTeacherId:delegation.fromTeacherId,toTeacherId:teacher.id,exchangeId,fromBotId:sender.bot.id,toBotId:bot.id,sessionId});
       }else if(delegation){
         exchangeId=submittedExchangeId=delegation.requestId??runId??requestId;

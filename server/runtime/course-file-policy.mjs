@@ -83,7 +83,7 @@ export function installMaterialProtection(ctx,dataDir,documents=()=>[]){
     // full access via a writable root mount, but still mount product data readonly.
     const policy=spec.sandboxPolicy;
     const full=policy?.mode==='danger-full-access';
-    return execute({...spec,onExpiry:'none',
+    return execute({...spec,
       sandboxPolicy:{...policy,mode:full?'workspace-write':policy?.mode,mentoryFull:full,mentoryMaterialProtection:true}});
   };
   const confine=ctx.sandbox.confine.bind(ctx.sandbox);

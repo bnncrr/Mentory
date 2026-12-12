@@ -84,3 +84,20 @@ test('单件按 ID 移动，整个目录仍验证已浏览的状态，资料检�
   const view=await index.execute({directory:{action:'browse',path:'已整理'}});
   assert.equal(view.files[0].id,file.id);
 });
+
+test('原样归课只接受当轮选中的课程及带相同摘要的原件',async()=>{
+  const message={role:'user',text:'归到所选课',courseReference:{id:'a'},attachments:[{id:'f',sha256:'one'}]};
+  const moves=[];
+  const store={getMessage:()=>message,getCourse:id=>({id}),findUploadedOriginal:id=>({id,sha256:'one',directory:true}),
+    routeMaterial:async args=>{moves.push(args);return args;}};
+  const route=teachingTools({store,teacher:{id:'advisor'},run:{userMessageId:'ask'}}).find(t=>t.name==='route_material');
+  await assert.rejects(route.execute({courseId:'b',materialId:'f'}),/指定的在学课程/);
+  await assert.rejects(route.execute({courseId:'a',materialId:'other'}),/原件/);
+  message.attachments=[];
+  message.references=[{materialId:'f',scope:'file',courseId:'advisor',sha256:'changed'}];
+  await assert.rejects(route.execute({courseId:'a',materialId:'f'}),/原件/);
+  message.references[0].sha256='one';
+  message.contextReferences=[{type:'course',id:'b'}];
+  await route.execute({courseId:'b',materialId:'f'});
+  assert.deepEqual(moves,[{courseId:'b',materialId:'f'}]);
+});

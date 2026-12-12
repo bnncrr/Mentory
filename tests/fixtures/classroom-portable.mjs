@@ -54,7 +54,7 @@ export function seedVideo(store,course,prepared,{id=randomUUID(),cover}={}) {
 
 export async function portableFixture(t) {
   const directory=await mkdtemp(path.join(tmpdir(),'mentory-classroom-portable-'));
-  const app=await createApp({dataDir:path.join(directory,'workspace'),mock:true});
+  const app=await createApp({dataDir:path.join(directory,'workspace'),port:0,mock:true});
   t.after(async()=>{await app.close();await rm(directory,{recursive:true,force:true});});
   const {store}=app;
   const {course}=await store.createCourse({name:'合成导出课堂'});

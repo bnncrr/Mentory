@@ -18,6 +18,7 @@ import {classroomStreamReply as reply,streamClassroomReply} from './fixtures/cla
 for(const protocol of ['deepseek','openai-completions','openai-responses','anthropic-messages']){
   test('课堂四条链路实际发送 '+protocol+' 协议，原生讨论返回教学回复',{timeout:20000},async t=>{
     const calls=[];
+    const grading=Promise.withResolvers(),release=Promise.withResolvers();
     let directed=false;
     const provider=http.createServer(async(req,res)=>{
       const body=JSON.parse(Buffer.concat(await Array.fromAsync(req)));
@@ -28,6 +29,7 @@ for(const protocol of ['deepseek','openai-completions','openai-responses','anthr
         return streamClassroomReply(res,protocol,body.model,tool);
       }
       const guidance=JSON.stringify(body);
+      if(guidance.includes('评分参考')){grading.resolve();await release.promise;}
       const matched=body.tools?.some(item=>(item.function?.name??item.name)==='call_agent') && !directed;
       const value=guidance.includes('评分参考')?JSON.stringify({score:.75,comment:reply}):
         guidance.includes('agentId')?JSON.stringify([{agentId:'instructor',text:reply}]):reply;
@@ -89,7 +91,15 @@ for(const protocol of ['deepseek','openai-completions','openai-responses','anthr
       settle:(phase,result)=>settleClassroomCall(job,phase,result)});
     assert.equal(await generate('outline','生成课堂提纲','观察条件'),reply);
     assert.deepEqual(job.billing.calls.outline,{state:'settled',amount:0});
-    assert.deepEqual(JSON.parse(await httpCall(endpoint+'grade',{...archive,sceneId:'scene-quiz',questionId:'short',userAnswer:answer})),
+    const grade=httpCall(endpoint+'grade',{...archive,sceneId:'scene-quiz',questionId:'short',userAnswer:answer});
+    await grading.promise;
+    try{
+      const blocked=await fetch(base+'/api/settings',{method:'POST',headers:{'Content-Type':'application/json','X-Mentory-Workspace':workspace},
+        body:JSON.stringify({id:'new',protocol,baseUrl,model:'new-model',apiKey:key})});
+      assert.equal(blocked.status,409);
+      assert.match(await blocked.text(),/正在进行的回复/);
+    }finally{release.resolve();}
+    assert.deepEqual(JSON.parse(await grade),
       {result:{score:.75,comment:reply}});
     const project=JSON.parse(await httpCall(endpoint+'project-discussion',{...archive,sceneId:'scene-pbl',messages}));
     assert.equal(project.turns[0].text,reply);

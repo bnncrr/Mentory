@@ -199,6 +199,7 @@ export async function createApp(overrides={}) {
   const classroomProgress=new Map();
   const classroomControllers=new Map();
   const classroomDiscussions=new Map();
+  const shutdown=new AbortController();
   const activeClassroomExports=new Map();
   const classroomProjects=createClassroomProjects(config.dataDir);
   const classroomProjectProgress=createClassroomProjectProgress(config.dataDir,workspaceId);
@@ -568,7 +569,17 @@ export async function createApp(overrides={}) {
       controller.signal.throwIfAborted();
       requireModelWorkspace();
       requireActiveCourse(store.getTeacher(run.teacherId).courseId);
-      await store.updateRun(run.id,{status:'running',startedAt:new Date().toISOString()});emit({type:'run',teacherId:run.teacherId,runId:run.id,status:'running'});
+      const start={status:'running',startedAt:new Date().toISOString()};
+      if(run.status===scheduledPending){
+        const claimed=await store.mutate(draft=>{
+          const saved=draft.runs[run.id];
+          if(saved?.status!==scheduledPending)return false;
+          Object.assign(saved,start,{updatedAt:start.startedAt});
+          return true;
+        });
+        if(!claimed)return;
+      }else await store.updateRun(run.id,start);
+      emit({type:'run',teacherId:run.teacherId,runId:run.id,status:'running'});
       const current=view(run.teacherId);
       const modelSelection=run.modelSelection;
       const supportsImages=modelCatalog(config).find(entry=>entry.id===modelSelection.model)?.supportsImages;
@@ -892,7 +903,8 @@ export async function createApp(overrides={}) {
     const {courseId,message,to}=courseHandoffSource(store,fromTeacherId,teacherId,messageId);
     const hash=createHash('sha256').update(JSON.stringify([courseId,fromTeacherId,messageId,to.id,stuckPoint])).digest('hex');
     const runId='handoff-'+hash, key='course-handoff:'+hash;
-    if(store.getRun(runId))return json(res,{runId,duplicate:true});
+    const previous=store.getRun(runId);
+    if(previous && !['error','interrupted','cancelled'].includes(previous.status))return json(res,{runId,duplicate:true});
     const pending=pendingRequests.get(key);
     if(pending){await pending.prepared;return json(res,{runId,duplicate:true});}
     if(runningFor(to.id)||reservations.has(to.id))throw fail('接手老师正在处理上一条消息，请稍后再确认。',409,'TURN_BUSY');
@@ -903,8 +915,8 @@ export async function createApp(overrides={}) {
       const {pointer}=await courseHandoffEvidence(store,fromTeacherId,message);
       await confirmConnectionConsent(connectionConsent);
       const run={id:runId,teacherId:to.id,...turnTarget(modelSelection),requestId:runId,status:'queued',
-        userMessageId:randomUUID(),assistantMessageId:randomUUID(),createdAt:new Date().toISOString(),
-        delegation:{kind:'course-handoff',requestId:runId,fromTeacherId,courseId,sourceMessageId:message.id,
+        userMessageId:previous?.userMessageId??randomUUID(),assistantMessageId:randomUUID(),createdAt:new Date().toISOString(),
+        delegation:{kind:'course-handoff',...(previous && {retry:true}),requestId:runId,fromTeacherId,courseId,sourceMessageId:message.id,
           stuckPoint,page:pointer,answerHash:createHash('sha256').update(message.text).digest('hex')}};
       await store.saveTurnWithMessage(run,{id:run.userMessageId,role:'system',text:stuckPoint,runId,status:'complete',
         source:{kind:'course-handoff-incoming'}});
@@ -1186,18 +1198,19 @@ export async function createApp(overrides={}) {
       const controller=new AbortController();
       const disconnect=()=>controller.abort();
       res.once('close',disconnect);
-      const signal=controller.signal;
+      const signal=AbortSignal.any([controller.signal,shutdown.signal]);
       try{
         const result=await classroomProjects({classroom,input,signal,response:res,tutor:async request=>{
           requireActiveCourse(cid);
           const connection=currentClassroomConnection();
+          classroomDiscussions.set(req,controller);
           return runClassroomProjectTutor({...request,connection,signal,fetchImpl:overrides.classroomFetch});
         }});
         if(!res.headersSent)return json(res,result);
       }catch(error){
         if(!res.headersSent)return json(res,{error:{message:safeError(error),code:error.code,reason:error.code}},error.status||500);
         res.end();
-      }finally{res.off('close',disconnect);}
+      }finally{classroomDiscussions.delete(req);res.off('close',disconnect);}
       return;
     }
     const videoOperation=videoRoute?.[3]?.match(/^stage\/(discussion|speech|project-discussion|grade)$/)?.[1];
@@ -1846,7 +1859,7 @@ export async function createApp(overrides={}) {
           const result=await saveConnection(config,store,input);
           return json(res,{...result,agentAccess:agentAccessSettings(store)});
         }
-        if(store.getState().running.length||reservations.size||activeJobs.size)throw fail('请先结束正在进行的回复，再修改连接。',409);
+        if(store.getState().running.length||reservations.size||activeJobs.size||classroomDiscussions.size)throw fail('请先结束正在进行的回复，再修改连接。',409);
         switching=true;
         try {
           const result=await saveConnection(config,store,input);
@@ -1917,6 +1930,7 @@ export async function createApp(overrides={}) {
   let closePromise;
   const close=()=>closePromise||=(async()=>{
     closing=true;
+    shutdown.abort();
     const edits=video.stopEdits();
     const exports=[...activeClassroomExports.values()];
     for(const controller of activeClassroomExports.keys())controller.abort();

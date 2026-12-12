@@ -220,3 +220,15 @@ test('普通私聊原生文件工具和 Python 限定在课程目录，重试保
   assert.match(advisor.receipts[4].text,/仅课程目录/);
   assert.doesNotMatch(advisor.receipts[4].text,/inside Python 29/);
 });
+
+test('保护资料挂载时保留 DSH 为前台与后台分别指定的超时行为',async()=>{
+  const {installMaterialProtection}=await import('../server/runtime/course-file-policy.mjs');
+  const ctx={shell:{execute:spec=>spec},sandbox:{confine(){}}};
+  installMaterialProtection(ctx,process.cwd());
+  for(const onExpiry of ['kill','none']){
+    const spec=ctx.shell.execute({sandboxPolicy:{mode:'workspace-write'},timeoutMs:400,onExpiry});
+    assert.equal(spec.sandboxPolicy.mentoryMaterialProtection,true);
+    assert.equal(spec.onExpiry,onExpiry);
+    assert.equal(spec.timeoutMs,400);
+  }
+});
