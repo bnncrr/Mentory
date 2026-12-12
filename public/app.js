@@ -442,20 +442,27 @@ async function saveClassroomPlayback(binding,data) {
   entry.pending=true;
   if(entry.saving)return;
   entry.saving=true;
+  let failures=0;
   try {
     const endpoint=videoEndpoint(courseId,videoId)+'/playback';
     while(entry.pending){
       entry.pending=false;
-      const response=await workspaceFetch(endpoint,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...entry.stop,completedReplay})});
-      if(!response.ok){
-        if(response.status===409 || response.status===404)classroomStops.delete(key);
-        return;
+      try{
+        const response=await workspaceFetch(endpoint,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...entry.stop,completedReplay})});
+        if(response.status===409 || response.status===404){classroomStops.delete(key);return;}
+        if(!response.ok)throw Error('停点未保存');
+        const {playback}=await response.json();
+        if(!playback)throw Error('无停点回执');
+        if(!entry.pending)entry.stop=playback;
+        failures=0;
+      }catch{
+        entry.pending=true;
+        if(++failures>3){toast('视频停点暂未保存，继续播放时会再试。',true);return;}
+        await new Promise(resolve=>setTimeout(resolve,500*2**(failures-1)));
       }
-      const {playback}=await response.json();
-      if(!entry.pending)entry.stop=playback;
     }
-  } catch {} finally {entry.saving=false;}
+  } finally {entry.saving=false;}
 }
 
 function renderAdvisorTabs(visible){

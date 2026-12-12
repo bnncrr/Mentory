@@ -141,7 +141,7 @@
     if(!clip || clip.sceneId!==sceneId || completedPlayback===sceneId || !audio.readyState || audio.seeking || audio.error || !Number.isFinite(audio.currentTime))return;
     const time=currentAudio.time=Math.min(audio.currentTime,clip.duration);
     setTimeline(clip.offset+time);
-    if(!force && performance.now()-lastReport<750)return;
+    if(!force && performance.now()-lastReport<5000)return;
     lastReport=performance.now();
     reportPosition(clip,time,false);
   };
@@ -447,6 +447,7 @@
       scene(id){
         if(!id)return;
         if(sceneId!==id){
+          report(true);
           sceneEpoch++;
           lastDiscussionId=undefined;
           ++pendingHold;
@@ -644,6 +645,7 @@
   });
   addEventListener('visibilitychange',()=>{if(document.hidden)report(true);});
   addEventListener('pagehide',event=>{
+    report(true);
     sceneEpoch++;
     lastDiscussionId=undefined;
     if(event.persisted)return;
