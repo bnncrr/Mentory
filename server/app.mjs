@@ -169,6 +169,7 @@ export async function createApp(overrides={}) {
   const externalCredential = config.externalCredential ? activeKey
     : config.profiles.some(profile=>profile.externalCredential) ? await readExternalConnectionKey(config.keyFile) : undefined;
   observeExternalConnectionKey(config, externalCredential);
+  if (config.environmentKey) observeExternalConnectionKey(config,activeKey,false);
   let runtimePromise, switching = false;
   const requiresClassroomConsent=()=>Boolean(config.pendingConnectionConsent);
   async function runtime() {

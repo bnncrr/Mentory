@@ -7,12 +7,14 @@ import {appIdentity, localSetting} from './config.mjs';
 import {environmentKey, matchedProvider, providerResponse, probe} from './model-providers.mjs';
 
 const protocols = new Set(['deepseek', 'openai-completions', 'openai-responses', 'anthropic-messages']);
-// Reading the settings dialog must not reconfigure a running lesson. Stage the
+// Reading settings must not reconfigure a running lesson. Stage the
 // tested list until Save, scoped to this app instance, endpoint and credential.
 const pendingLists = new WeakMap();
 const externalCredentialFingerprints = new WeakMap();
 const credentialScopes = new WeakMap();
-const discoveryScope = (id, profile, key) => createHash('sha256').update(JSON.stringify([id, profile.protocol, profile.baseUrl, profile.environmentKey, key])).digest('hex');
+const discoveryScope = (input, config, profile, key) => createHash('sha256').update(JSON.stringify([
+  input.id ?? config.id, input.draftId, profile.protocol, profile.baseUrl, profile.environmentKey, key,
+])).digest('hex');
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const isLocal = url => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
 const secretPath = (config, ref) => {
@@ -22,7 +24,7 @@ const secretPath = (config, ref) => {
 function endpoint(value, protocol) {
   let url;
   try { url = new URL(value); } catch { throw invalid('请填写完整的 API 根地址。'); }
-  if (url.username || url.password || /[?#]/.test(url.href) ||
+  if (url.username || url.password || /[?#]/.test(url.href) || /\/(?:sk\x2d|key=|token=)/i.test(url.pathname) ||
       !(url.protocol === 'https:' || url.protocol === 'http:' && isLocal(url))) {
     throw invalid('请使用 HTTPS 根地址，本机服务也可用 HTTP。地址中不能包含密钥、查询或片段。');
   }
@@ -55,12 +57,12 @@ export async function readExternalConnectionKey(keyFile) {
   const contents = await fs.readFile(keyFile, 'utf8').catch(() => '');
   return contents.match(/sk\x2d[A-Za-z0-9_-]+/)?.[0] || contents.trim();
 }
-export function observeExternalConnectionKey(config, key) {
+export function observeExternalConnectionKey(config, key, legacy = true) {
   const fingerprint = createHash('sha256').update(key ?? '').digest('hex');
   const previous = externalCredentialFingerprints.get(config);
   if (previous && previous !== fingerprint) config.externalInferenceEpoch = randomUUID();
   externalCredentialFingerprints.set(config, fingerprint);
-  config.externalConfigured = !!key;
+  if (legacy) config.externalConfigured = !!key;
 }
 export async function readConnectionKey(config) {
   if (config.environmentKey) return environmentKey(config);
@@ -206,22 +208,25 @@ export function saveConnection(config, store, input) {
 }
 async function commitConnection(config, store, input) {
   const standby=input.activate===false;
-  const draftId = input.draftId ?? input.id ?? config.id;
   const { profile, previous, apiKey } = connectionDraft(config, input);
   if (standby && profile.id===config.id) throw invalid('当前连接只能保存并应用，或另存为新连接。');
   const keyConfig = { ...profile, dataDir: config.dataDir, keyFile: config.keyFile };
   const key = apiKey || await readConnectionKey(keyConfig);
   const replacingKey = apiKey && (!profile.secretRef || apiKey !== await readConnectionKey(keyConfig).catch(() => undefined));
-  const scope = discoveryScope(draftId, profile, key);
+  const scope = discoveryScope(input,config,profile,key);
   const staged = pendingLists.get(config)?.get(scope);
+  const sameService=!replacingKey && previous?.environmentKey===profile.environmentKey &&
+    previous?.baseUrl === profile.baseUrl && previous.protocol === profile.protocol;
   if (staged) profile.discoveredModels = staged;
-  else if (!replacingKey && !previous?.externalCredential && previous?.environmentKey===profile.environmentKey && previous?.baseUrl === profile.baseUrl && previous.protocol === profile.protocol && previous.discoveredModels) {
+  else if (sameService && !previous.externalCredential && previous.discoveredModels) {
     profile.discoveredModels = previous.discoveredModels;
   }
-  const enabled=input.enabledModels ?? (profile.discoveredModels && previous?.enabledModels);
+  const enabled=input.enabledModels ?? (sameService && previous.enabledModels);
   if (Array.isArray(enabled)) {
     const choices=new Set(enabled);
-    profile.enabledModels=[...new Set([profile.model,...(profile.discoveredModels??previous?.enabledModels??matchedProvider(profile)?.suggestedModels??[]).map(m=>m.id??m).filter(id=>choices.has(id))])];
+    const catalog=profile.discoveredModels ?? (sameService ? previous.enabledModels : undefined)
+      ?? matchedProvider(profile)?.suggestedModels ?? [];
+    profile.enabledModels=[...new Set([profile.model,...catalog.map(m=>m.id??m).filter(id=>choices.has(id))])];
   }
   const scopeBefore = credentialScopes.get(config);
   const classroomScope = standby ? scopeBefore : await credentialScope(config,profile,key);
@@ -261,7 +266,7 @@ async function commitConnection(config, store, input) {
     for (const field of ['externalCredential','environmentKey','secretRef','discoveredModels','enabledModels','displayName']) delete config[field];
     Object.assign(config, profile, {configured: true, pendingConnectionConsent, pendingConnectionReason});
     if (classroomScope) credentialScopes.set(config,classroomScope);
-    if (profile.externalCredential || profile.environmentKey) observeExternalConnectionKey(config, key);
+    if (profile.externalCredential || profile.environmentKey) observeExternalConnectionKey(config, key, !profile.environmentKey);
   }
   config.savedConnections.add(profile.id);
   if (previous?.secretRef && !profiles.some(p=>p.secretRef===previous.secretRef)) await fs.unlink(secretPath(config, previous.secretRef)).catch(() => {});
@@ -288,7 +293,6 @@ function discoveredModel(row, anthropic) {
 }
 
 export async function discoverModels(config,input,cancel) {
-  const draftId = input.draftId ?? input.id ?? config.id;
   const testing = input.mode==='probe';
   const { profile, apiKey } = connectionDraft(config,input,{requireModel:testing});
   const key = apiKey || await readConnectionKey({...profile,dataDir:config.dataDir,keyFile:config.keyFile});
@@ -327,7 +331,7 @@ export async function discoverModels(config,input,cancel) {
   if(!models.length)throw invalid('服务未返回模型 ID，可以手动填写。');
   if(!pendingLists.has(config))pendingLists.set(config,new Map());
   const lists=pendingLists.get(config);
-  const scope=discoveryScope(draftId,profile,key);
+  const scope=discoveryScope(input,config,profile,key);
   lists.delete(scope);
   lists.set(scope,models.map(id=>entries.get(id)));
   if(lists.size>32)lists.delete(lists.keys().next().value);

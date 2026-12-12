@@ -162,6 +162,10 @@ test('只换凭据后普通群发送与旧私聊和群定时任务等待确认�
   assert.equal(b.modelListRead,false);
   const token = b.pendingConnectionConsent?.id;
   assert.ok(token,'同一地址换账号应在保存时立下确认门槛');
+  const backup = await space.save('new','C',{activate:false,displayName:'备用'});
+  assert.equal(backup.id,b.id);
+  assert.equal(backup.pendingConnectionConsent.id,token);
+  assert.equal(backup.modelRevision,b.modelRevision);
   for (const key of ['B',undefined]) {
     assert.equal((await space.save(a.id,key)).pendingConnectionConsent?.id,token);
   }

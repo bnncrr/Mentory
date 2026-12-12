@@ -9,6 +9,8 @@ import {lstat, mkdir, writeFile} from 'node:fs/promises';
 import {readConnectionKey, runtimeProvider} from '../connections.mjs';
 import {courseOnlyAgentAccess, defaultAgentAccess} from '../agent-access.mjs';
 import {modelRegistrations} from '../model-selection.mjs';
+import {nativeBaseURL} from '../model-providers.mjs';
+export {nativeBaseURL};
 import {openMaicRuntimeRow} from './openmaic.mjs';
 import {instructionRootMarker} from './workspace-discovery.mjs';
 import {confineCourseCommand,installMaterialProtection} from './course-file-policy.mjs';
@@ -39,8 +41,6 @@ const applicationBundles = [
   'ds-bot',
 ];
 
-import {nativeBaseURL} from "../model-providers.mjs";
-export {nativeBaseURL};
 
 async function ensureDirectory(directory) {
   await mkdir(directory, {recursive: true, mode: 0o700});

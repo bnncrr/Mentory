@@ -67,7 +67,11 @@ test('备用并发保存不切换活动连接，四种协议试发仅固定文�
   const standby={...draft,activate:false,displayName:'备用一',draftId:'fixture',enabledModels:['a']};
   assert.equal((await api('/test',standby)).status,200);
   assert.equal(calls.length,0);
+  const readState=app.store.getState;
+  const busy=t.mock.method(app.store,"getState",()=>({...readState(),running:[{id:"running"}]}));
+  assert.equal((await api("",draft)).status,409);
   await Promise.all([standby,{...standby,displayName:'备用二',draftId:'second'}].map(async d=>assert.equal((await api('',d)).status,200)));
+  busy.mock.restore();
   const data=await (await api('/providers')).json();
   assert.ok(!JSON.stringify(data).includes(draft.apiKey));
   assert.equal(data.connections.length,4);
@@ -101,4 +105,21 @@ test('备用并发保存不切换活动连接，四种协议试发仅固定文�
   const activated=await (await api('',{id:backup.id})).json();
   assert.equal(activated.id,backup.id);
   assert.deepEqual((await (await fetch(base+'/api/teachers/advisor/model')).json()).models.map(m=>m.id),['a']);
+});
+
+test('列表分页不丢命名空间，拒绝循环游标、无终态的试发及跨目的地环境凭据',async t=>{
+  const input={id:'new',protocol:'anthropic-messages',baseUrl:'http://127.0.0.1:12345/v1',model:'x'};
+  const urls=[];
+  t.mock.method(globalThis,'fetch',async url=>{
+    urls.push(String(url));
+    if(String(url).endsWith('/messages'))return new Response('data: {"delta":{"type":"text_delta","text":"partial"}}\n\n');
+    return Response.json({data:[{id:'publisher/M'+urls.length}],has_more:urls.length!==2,last_id:'M1'});
+  });
+  assert.deepEqual((await discoverModels({},input)).models,['publisher/M1','publisher/M2']);
+  assert.match(urls[1],/\/v1\/models\?limit=1000&after_id=M1$/);
+  await assert.rejects(discoverModels({},input),/分页/);
+  await assert.rejects(discoverModels({},{...input,mode:'probe'}),/未返回有效结果/);
+  const count=urls.length;
+  await assert.rejects(discoverModels({},{...input,presetId:'anthropic',environmentKey:'ANTHROPIC_API_KEY'}),/环境变量/);
+  assert.equal(urls.length,count);
 });
