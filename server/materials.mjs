@@ -38,13 +38,14 @@ export function resolveMaterialCourse(store, { courseId, teacherId } = {}) {
   throw error('请先选择这份材料所属的课程', 400, 'COURSE_REQUIRED');
 }
 
-async function extract(filename, ext) {
+async function extract(filename, ext, metadataOnly=false) {
   if (ext === '.pdf') {
     let pages = null;
     try {
       const result = await exec('pdfinfo', [filename], { timeout: 20000, maxBuffer: 2 * 1024 * 1024 });
       pages = Number(result.stdout.match(/^Pages:\s*(\d+)/m)?.[1]) || null;
     } catch {}
+    if(metadataOnly)return {text:'',pages,extractionStatus:'原件已保存，可按需读取'};
     try {
       const result = await exec('pdftotext', ['-layout', '-enc', 'UTF-8', filename, '-'], { timeout: 60000, maxBuffer: 30 * 1024 * 1024 });
       const raw = result.stdout;
@@ -166,8 +167,8 @@ async function archive(store, course, { name, bytes, source, sourcePath, descrip
 export async function indexOriginal(store, course, {name,target,digest,size,source,sourcePath,description,sourceFile=target,extractedFile,fullDigest=false,materialId}) {
   const ext = path.extname(name).toLowerCase();
   const extractionLimit = ext === '.pdf' ? 200 * 1024 ** 2 : maxBytes;
-  const extracted = ext !== '.zip' && size > extractionLimit
-    ? {text:'',pages:null,extractionStatus:'原件已保存，可按需读取'} : await extract(sourceFile, ext);
+  const extracted = ext !== '.zip' && ext !== '.pdf' && size > extractionLimit
+    ? {text:'',pages:null,extractionStatus:'原件已保存，可按需读取'} : await extract(sourceFile, ext, size > extractionLimit);
   const textPath = extracted.text ? path.join(course.workDir, 'extracted', `${materialId??(fullDigest?digest:digest.slice(0, 12))}.md`) : null;
   const extractedFileText = textPath ? `# ${name}\n\n原件：${path.relative(course.workDir, target)}\n来源：${sourcePath || '学生上传'}\n\n${extracted.text}` : null;
   if (extractedFileText) await atomicWrite(extractedFile||textPath, extractedFileText);
@@ -327,7 +328,7 @@ export async function registerCourseMaterials(store,teacher,{workPath,courseId,c
     if((await verifyEvidenceFile(store.dataDir,filename,sha256)).problem)
       throw error('登记期间文件已变化。',409,'ORIGINAL_CHANGED');
     const result=await store.addMaterial(course.id,record);
-    return {...result,registered:1,skipped:0,failed:0};
+    return {...result,registered:result.duplicate?0:1,skipped:0,failed:0};
   } finally { activeRegistrations.delete(filename); }
 }
 

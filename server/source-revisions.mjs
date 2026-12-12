@@ -18,8 +18,7 @@ export function replaceSource(course, trash, previousSources, next, entries, ass
   const previousFiles=new Map(), archivedById=new Map((course.materialHistory||[]).map(row=>[row.id,row]));
   const history=course.collectionHistory ||= [];
   const versions=new Map([...history,...previousSources].map(item=>[item.id,item]));
-  versions.delete(newId);
-  course.collectionHistory=[...versions.values()];
+  course.collectionHistory=[...versions.values()].filter(source=>source.id!==newId);
   const mounted={...next};
   if(previousSources.some(source=>source.contentsOnly))mounted.contentsOnly=true;
   const index=course.collections.findIndex(source=>oldIds.has(source.id));
@@ -80,7 +79,7 @@ export function replaceSource(course, trash, previousSources, next, entries, ass
     let record=current.get(prepared.id);
     if(!record){
       const original=archivedById.get(prepared.id)||prepared;
-      const relativePath='source-collections/'+newId+'/'+file.relative;
+      const relativePath=(next.mount??'source-collections/'+newId)+'/'+file.relative;
       record={...original,locations:[],relativePath,path:path.join(course.workDir,relativePath),
         sourcePath:path.join(next.root,file.relative),url:relativeUrl(course,newId,file.relative)};
       // Organization follows the source file when its contents change. A

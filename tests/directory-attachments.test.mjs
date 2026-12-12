@@ -88,7 +88,7 @@ test('目录附件拒绝路径穿越、链接条目与不完整树，接受空�
   await api(receipt.url+'&path='+encodeURIComponent('跳出'),undefined,404);
 });
 
-test('私教直接登记本课目录，已发布内容保留实际路径和 inode',async t=>{
+test('私教登记可修改目录，原件路径和 inode 不变，新旧快照分别可读',async t=>{
   const {app}=await fixture(t);
   const {course,teacher}=await app.store.createCourse({name:'登记目录'});
   const source=path.join(course.workDir,'学生笔记');
@@ -100,8 +100,43 @@ test('私教直接登记本课目录，已发布内容保留实际路径和 inod
   assert.deepEqual([result.registered,result.skipped,result.failed],[1,0,0]);
   const [record]=app.store.getCourse(course.id).materials;
   assert.equal(await readFile(record.path,'utf8'),'从同一个课程路径继续。');
-  assert.equal(record.path,original);
-  const after=await stat(record.path);
+  assert.equal(record.sourcePath,original);
+  assert.notEqual(record.path,original);
+  const after=await stat(original);
   assert.equal(after.ino,before.ino);
   assert.equal(after.dev,before.dev);
+  await writeFile(original,'课后修订。');
+  await registerCourseMaterials(app.store,teacher,{workPath:'学生笔记'});
+  const updated=app.store.getCourse(course.id);
+  assert.equal(updated.materialHistory[0].id,record.id);
+  assert.equal(await readFile(updated.materials[0].path,'utf8'),'课后修订。');
+  assert.equal(await readFile(record.path,'utf8'),'从同一个课程路径继续。');
+});
+
+test('目录内的合法 POSIX 文件名可重启，单件同摘要的新路径不恢复另一件资料',async t=>{
+  const {app}=await fixture(t);
+  const {course,teacher}=await app.store.createCourse({name:'文件身份'});
+  const dir=path.join(course.workDir,'notes');
+  await mkdir(dir);
+  const filename=process.platform==='win32'?'时间.zip':'10:30.zip';
+  await writeFile(path.join(dir,filename),'目录中的文件');
+  const register=workPath=>registerCourseMaterials(app.store,teacher,{workPath});
+  await register('notes');
+  const {directoryAction}=await import('../server/library-directory.mjs');
+  await writeFile(path.join(dir,'a.txt'),'同文');
+  await writeFile(path.join(dir,'b.txt'),'同文');
+  const a=await register('notes/a.txt');
+  await directoryAction(app.store,course.id,{action:'trashFile',id:a.id});
+  const b=await register('notes/b.txt');
+  assert.notEqual(a.id,b.id);
+  assert.equal(b.registered,1);
+  assert.equal((await register('notes/b.txt')).registered,0);
+  await app.close();
+  const restarted=await createApp({dataDir:app.store.dataDir,port:0,mock:true,keyFile:''});
+  try{
+    const active=restarted.store.getCourse(course.id).materials;
+    assert.equal(await readFile(active.find(m=>m.name===filename).path,'utf8'),'目录中的文件');
+    assert.ok(active.some(m=>m.id===b.id));
+    assert.deepEqual(restarted.store.getMaterialTrash(course.id).map(m=>m.id),[a.id]);
+  }finally{await restarted.close();}
 });

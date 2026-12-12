@@ -167,3 +167,32 @@ test('课程目录归档未知格式作为原件下载，禁止脚本内联',asy
   assert.equal(empty.status,200);
   assert.equal((await empty.arrayBuffer()).byteLength,0);
 });
+
+test('已有挂载按清单找回新版路径，拒绝覆盖后的历史读取，再登记冻结同版',async t=>{
+  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'mentory-mounted-revision-'));
+  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  const store=await createStore({dataDir}).init();
+  const {course,teacher}=await store.createCourse({name:'旧挂载'});
+  const {registerCourseMaterials}=await import('../server/materials.mjs');
+  const dir=path.join(course.workDir,'notes'),original=path.join(dir,'a.txt');
+  await fs.mkdir(dir);
+  await fs.writeFile(original,'课文');
+  const result=await registerCourseMaterials(store,teacher,{workPath:'notes'});
+  const file=store.getCourse(course.id).materials[0];
+  // Simulate an earlier replacement with a mount but no snapshot directory.
+  await store.mutate(draft=>{draft.courses[0].collections[0].mount='notes';});
+  await fs.rm(path.join(course.workDir,'source-collections',result.id),{recursive:true});
+  const app=await createApp({dataDir,port:0,mock:true,keyFile:''});
+  t.after(()=>app.close());
+  const base=await app.listen();
+  const loc={courseId:course.id,id:file.id};
+  assert.equal((await readPage(app.store,loc)).text,'课文');
+  await fs.writeFile(original,'已覆盖');
+  await assert.rejects(readPage(app.store,loc),{status:409});
+  assert.equal((await fetch(new URL(file.url,base))).status,409);
+  await fs.writeFile(original,'课文');
+  await registerCourseMaterials(app.store,teacher,{workPath:'notes'});
+  await fs.writeFile(original,'修改');
+  assert.equal((await readPage(app.store,loc)).text,'课文');
+  assert.equal(await (await fetch(new URL(file.url,base))).text(),'课文');
+});

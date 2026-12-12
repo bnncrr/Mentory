@@ -159,11 +159,19 @@ export async function hasCollectionFile(store,courseId,id,relative) {
   if (!store.hasSourceCollection(courseId,id))return false;
   const key=JSON.stringify([store.dataDir,courseId,id]);
   if (!manifestPaths.has(key)) {
-    const result=collectionManifest(store,courseId,id).then(m=>new Set(m.files.map(f=>f.relative)));
+    const result=collectionManifest(store,courseId,id).then(m=>new Map(m.files.map(f=>[f.relative,f.sha256])));
     manifestPaths.set(key,result);
     result.catch(()=>manifestPaths.delete(key));
   }
-  return (await manifestPaths.get(key)).has(relative);
+  const digest=(await manifestPaths.get(key)).get(relative);
+  if(!digest)return false;
+  const course=store.getCourse(courseId);
+  if([...course.collections??[],...course.collectionHistory??[]].some(entry=>entry.id===id && entry.mount)){
+    const {verifyEvidenceFile}=await import('./submission-evidence.mjs');
+    const {problem,status}=await verifyEvidenceFile(store.dataDir,collectionFilePath(course,id,relative),digest);
+    if(problem)throw invalid(problem+'，请核对归档原件。',status,'ORIGINAL_CHANGED');
+  }
+  return true;
 }
 async function importTree(store,courseId,root,folder,expectedId,expectedFingerprint,{identity,signal,preserveSource,snapshot}) {
   const inspect=(location=root)=>inspectCollection(location,{identity,signal,preserveSource,groupAssets:!snapshot});
@@ -175,18 +183,22 @@ async function importTree(store,courseId,root,folder,expectedId,expectedFingerpr
   const sources=(course.collections || []).filter(matches);
   const previous=sources.at(-1);
   assertDestination(course,previous,folder);
-  if (sources.length===1&&previous.id===info.id) {
+  const relativeRoot=path.relative(course.workDir,root).split(path.sep).join('/');
+  const inPlace=!snapshot && store.isUploadedOriginal(courseId,relativeRoot);
+  if(inPlace)info.mount=relativeRoot;
+  // Re-registering a legacy writable mount must freeze its bytes even when
+  // the manifest has not changed yet.
+  const unchanged=entries=>entries.length===1 && entries[0].id===info.id && entries[0].mount===info.mount;
+  if (unchanged(sources)) {
     const materials=new Map([...(course.materialHistory||[]),...course.materials].map(file=>[file.id,file]));
     return {...info,...importCounts(course,manifest,materials),duplicate:true,previewFingerprint:fingerprint};
   }
   if (!manifest.files.length && !sources.length) throw invalid('目录中没有可归档的课程文件',400,'EMPTY_COLLECTION');
-  const inPlace=!snapshot && root.startsWith(course.workDir+path.sep);
-  if(inPlace)info.mount=path.relative(course.workDir,root);
   const base=path.join(course.workDir,'source-collections'), dest=inPlace?root:path.join(base,info.id);
   await fs.mkdir(base,{recursive:true});
   const before=previous && await collectionManifest(store,courseId,previous.id);
   const changes=before && collectionChanges(before,manifest);
-  const previousByHash=new Map((before?.files||[]).map(file=>[file.sha256,path.join(collectionDir(course,previous.id),file.relative)]));
+  const previousByHash=new Map((previous?.mount ? [] : before?.files||[]).map(file=>[file.sha256,path.join(collectionDir(course,previous.id),file.relative)]));
   const stage=inPlace?null:path.join(base,'.staging-'+randomUUID());
   let published=false,committed=false;
   try {
@@ -250,7 +262,7 @@ async function importTree(store,courseId,root,folder,expectedId,expectedFingerpr
       const retiring=course.collections.filter(matches);
       assertDestination(course,retiring.at(-1),folder);
       const receipt = {...info,...importCounts(course,manifest,records),previewFingerprint:fingerprint};
-      if(retiring.length===1 && retiring[0].id===info.id)return {...receipt,duplicate:true};
+      if(unchanged(retiring))return {...receipt,duplicate:true};
       if(retiring.length){
         const trash=(draft.materialTrash ||= {})[courseId] ||= [];
         replaceSource(course,trash,retiring,info,entries,manifest.files.filter(file=>file.asset).map(file=>file.relative),relativeUrl,{keepRemoved:snapshot});
@@ -278,7 +290,7 @@ async function importTree(store,courseId,root,folder,expectedId,expectedFingerpr
     if(stage)await fs.rm(stage,{force:true,recursive:true});
     if(published && !committed){
       await fs.rm(dest,{force:true,recursive:true});
-      await fs.rm(path.join(base,info.id+'.json'),{force:true});
+      if(previous?.id!==info.id)await fs.rm(path.join(base,info.id+'.json'),{force:true});
     }
   }
 }

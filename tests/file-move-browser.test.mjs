@@ -119,7 +119,8 @@ test('浏览器上传 ZIP 后班主任移动原件、按路径登记，原消息
   const unpacked=materials.filter(file=>file.id!==original.id);
   assert.deepEqual(unpacked.map(row=>row.name).sort(),memberNames);
   for(const material of unpacked){
-    assert.equal(material.path,path.join(destination,material.name));
+    assert.equal(material.sourcePath,path.join(destination,material.name));
+    assert.equal(material.path,path.join(course.workDir,'source-collections',material.locations[0].collection,material.name));
     assert.deepEqual(await readFile(material.path),members[material.name]);
   }
   const directoryNames=async dir=>(await readdir(dir,{withFileTypes:true})).filter(entry=>entry.isDirectory()).map(entry=>entry.name).sort();

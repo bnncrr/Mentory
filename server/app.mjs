@@ -44,7 +44,7 @@ import { createSpeechService } from './speech.mjs';
 import {compactBoardHistory, historyFromCapture, historyFromMessage, resolveBoardReferences} from './board-history.mjs';
 import {boardReferenceFields,storedBoardReferences} from '../public/board-reference.js';
 import { SnapshotService } from './snapshots.mjs';
-import { fileImageMime, frozenImages, materialEvidencePath, maxOriginalBytes, readEvidenceBytes, openEvidenceFile, verifyEvidenceFile } from './submission-evidence.mjs';
+import { fileImageMime, frozenImages, materialEvidencePath, maxOriginalBytes, readPreviewEvidence, readEvidenceBytes, openEvidenceFile, verifyEvidenceFile } from './submission-evidence.mjs';
 import { teachingTools } from './teaching-tools.mjs';
 import { collectionCatalog, verifyCollection } from './source-collections.mjs';
 import { directoryEntry, directoryUploadType, uploadDirectory, verifyUploadedDirectory } from './directory-attachments.mjs';
@@ -1511,7 +1511,7 @@ export async function createApp(overrides={}) {
       const name=file.name||file.originalName||'原附件';
       const filename=materialEvidencePath(config.dataDir,file);
       if(!action && file.directory)return serveDirectory({...file,path:filename});
-      if(!action && (group || file.directUpload))return serveAttachmentOriginal(filename,file.sha256,name,url.searchParams.get('download')==='1');
+      if(!action && (group || file.directUpload || file.mime==='application/pdf'))return serveAttachmentOriginal(filename,file.sha256,name,url.searchParams.get('download')==='1');
       // A large ZIP needs only a download link, not a buffered preview. Verify
       // the saved message's exact original on disk before offering that link.
       if(action==='page' && archiveDownloadOnly(file)){
@@ -1519,9 +1519,10 @@ export async function createApp(overrides={}) {
         if(problem)throw fail(name+'：'+problem+'。',status,'ORIGINAL_ATTACHMENT_UNAVAILABLE');
         return json(res,{kind:'binary',text:'',sha256:file.sha256,archiveDownload:true});
       }
-      const {bytes,problem,status}=await readEvidenceBytes(config.dataDir,filename,file.sha256);
+      const stored={...file,name,path:filename,mime:file.mime??MIME[path.extname(name).toLowerCase()]};
+      const {bytes,stat,problem,status}=await readPreviewEvidence(config.dataDir,stored);
       if(problem)throw fail(name+'：'+problem+'。',status,'ORIGINAL_ATTACHMENT_UNAVAILABLE');
-      const stored={...file,name,mime:file.mime??MIME[path.extname(name).toLowerCase()]};
+      if(stat)stored.verifiedStat=stat;
       const page=Number(url.searchParams.get('page')||1);
       if(action==='page'){
         const originalUrl=`/api/teachers/${encodeURIComponent(teacherId)}/messages/${encodeURIComponent(messageId)}/attachments/${index}`;

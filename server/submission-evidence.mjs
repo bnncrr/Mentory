@@ -28,6 +28,9 @@ export function evidencePath(dataDir,url,filename) {
 export const verifyEvidenceFile = (dataDir,filename,sha256) => readEvidence(dataDir,filename,sha256,false);
 export const readEvidenceBytes = (dataDir,filename,sha256) => readEvidence(dataDir,filename,sha256,true);
 
+export const readPreviewEvidence = (dataDir,file) =>
+  readEvidence(dataDir,file.path,file.sha256,file.mime==='application/pdf'?'page':true);
+
 export const openEvidenceFile = (dataDir,filename,sha256) => readEvidence(dataDir,filename,sha256,false,true);
 
 async function readEvidence(dataDir,filename,sha256,retain,transfer=false) {
@@ -42,6 +45,8 @@ async function readEvidence(dataDir,filename,sha256,retain,transfer=false) {
     if(await realpath(expected)!==expected)return {problem:'原件路径已变更',status:409};
     handle=await open(expected,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
     const stat=await handle.stat();
+    const preview=retain==='page';
+    if(preview)retain=stat.size<=maxOriginalBytes;
     if(!stat.isFile() || retain && stat.size>maxOriginalBytes)return {problem:'原件无法读取',status:409};
     if(!retain){
       const digest=createHash('sha256');
@@ -52,7 +57,7 @@ async function readEvidence(dataDir,filename,sha256,retain,transfer=false) {
       }
       if(size!==stat.size || digest.digest('hex')!==sha256.toLowerCase())
         return {problem:'原件已变更',status:409};
-      if(!transfer)return {size};
+      if(!transfer)return preview?{size,stat}:{size};
       const result={size,handle};
       handle=undefined;
       return result;

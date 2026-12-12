@@ -275,7 +275,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
   };
   const advisorDir = path.join(dataDir,'headteacher');
   const locationRoot = (draft,item) => item.locationCourseId ? getCourse(draft,item.locationCourseId).workDir : advisorDir;
-  const validRelative = relative => typeof relative==='string' && relative.split('/').every(isPathSegment);
+  const validRelative = relative => typeof relative==='string' && relative.split('/').every(part=>
+    process.platform==='win32' ? isPathSegment(part) : part && part!=='.' && part!=='..' && !part.includes('\0'));
   const relocate = (item,root) => {
     if(!validRelative(item.relativePath) || item.textRelativePath && !validRelative(item.textRelativePath))
       throw new Error('资料路径无效。');
@@ -295,7 +296,7 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
         throw Error('资料移动记录和当前归属不一致。');
       const course=getCourse(draft,courseId);
       for(const relative of files.reverse()){
-        if(!validRelative(relative))throw Error('资料移动记录路径无效。');
+        if(typeof relative!=='string' || !relative.split('/').every(isPathSegment))throw Error('资料移动记录路径无效。');
         const from=path.join(advisorDir,relative),to=path.join(course.workDir,relative);
         const exists=async filename=>await fs.lstat(filename).catch(error=>{if(error.code!=='ENOENT')throw error;});
         const [source,target]=await Promise.all([exists(from),exists(to)]);
@@ -487,8 +488,14 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
       course.workDir=path.join(dataDir,course.directoryName);
       if(await fs.realpath(course.workDir).catch(()=>null)!==path.join(await fs.realpath(dataDir),course.directoryName))
         throw Error('课程实际目录无效。');
-      for(const material of [...course.materials,...(course.materialHistory??[]),...(state.materialTrash?.[course.id]??[])])
+      const mounts=new Map([...(course.collectionHistory??[]),...(course.collections??[])].filter(c=>c.mount).map(c=>[c.id,c.mount]));
+      for(const material of [...course.materials,...(course.materialHistory??[]),...(state.materialTrash?.[course.id]??[])]){
+        // Old revisions wrote a snapshot path even when their bytes were mounted.
+        const location=material.locations?.find(loc=>mounts.has(loc.collection) &&
+          material.relativePath==='source-collections/'+loc.collection+'/'+loc.relative);
+        if(location)material.relativePath=mounts.get(location.collection)+'/'+location.relative;
         relocate(material,course.workDir);
+      }
     }
     for(const material of [...state.advisorFiles,...(state.materialTrash?.advisor??[])])
       relocate(material,locationRoot(state,material));
@@ -1449,15 +1456,16 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
       item.indexSection=material.indexSection;
       (draft.advisorLibrary ||= {}).updatedAt=now();
     };
-    const existing = materials.find(m => (!course && !m.locationCourseId || course) && m.source!=='directory' && m.sha256 === material.sha256 &&
-      (material.source!=='work-directory' || m.relativePath===material.relativePath));
+    const matches=m=>m.source!=='directory' && m.sha256===material.sha256 &&
+      (material.source!=='work-directory' || m.id===material.id);
+    const existing = materials.find(m => (course || !m.locationCourseId) && matches(m));
     if (existing) {
       if(managedAdvisor)await placeAdvisor(existing);
       if(material.directUpload)existing.directUpload=true;
       return finish(existing,{duplicate:true});
     }
     // File extraction can finish after another request has archived and removed the same bytes.
-    const removed = draft.materialTrash?.[courseId || 'advisor']?.find(m => m.source!=='directory' && m.sha256 === material.sha256);
+    const removed = draft.materialTrash?.[courseId || 'advisor']?.find(matches);
     if (removed) {
       if (material.source === 'scan') return { ...removed, removed: true };
       if(course||typeof removed.indexSection==='string'){

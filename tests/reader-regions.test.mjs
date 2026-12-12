@@ -9,12 +9,14 @@ import {archiveCollection,collectionCatalog} from '../server/source-collections.
 import {readPage,readTextWindow,readSavedAttachmentPage,pdfPageImage,saveAnnotation,sourceReferences,referencePrompt} from '../server/reader.mjs';
 import {courseFileCount} from '../public/material-index.js';
 
-function onePagePDF({controlGlyph=false}={}) {
+function onePagePDF({controlGlyph=false,rotation,second=false}={}) {
   const content='BT /F1 12 Tf 15 80 Td (HEADER) Tj '+(controlGlyph?'0 -20 Td (X) Tj 0 -35':'0 -55')+' Td (FOOTER) Tj ET';
   const stream=body=>'<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream';
-  const objects=['<< /Type /Catalog /Pages 2 0 R >>','<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>',second?'<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>':'<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica'+(controlGlyph?' /ToUnicode 6 0 R':'')+' >>',stream(content)];
+  if(rotation)objects[2]=objects[2].replace('100 100]','100 150] /Rotate '+rotation);
+  if(second)objects.push(objects[2].replace(/ \/Rotate \d+/,''));
   if(controlGlyph)objects.push(stream(`/CIDInit /ProcSet findresource begin
 12 dict begin
 begincmap
@@ -142,4 +144,63 @@ test('按文件身份清点目录，附图可框选，跨课程与伪造条目�
   await assert.rejects(sourceReferences(store,other.id,[ref]),{status:404});
   await assert.rejects(sourceReferences(store,course.id,[{materialId:'entry:'+result.id+':../state.json'}]),{status:404});
   await assert.rejects(sourceReferences(store,course.id,[{materialId:catalog.files.find(f=>f.relative==='教材.md').materialId,region}]),{status:400});
+});
+
+test('旋转页校正词框，登记后改写的 PDF 不会命中旧页图或冻结新文字',async t=>{
+  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'mentory-pdf-version-'));
+  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  const store=await createStore({dataDir}).init();
+  const {course,teacher}=await store.createCourse({name:'页坐标'});
+  const {registerCourseMaterials}=await import('../server/materials.mjs');
+  for(const rotation of [90,270]){
+    const workPath=rotation+'.pdf',file=path.join(course.workDir,workPath);
+    await fs.writeFile(file,onePagePDF({rotation,second:true}));
+    const doc=await registerCourseMaterials(store,teacher,{workPath});
+    const loc={courseId:course.id,id:doc.id,page:1};
+    const page=await readPage(store,loc);
+    assert.deepEqual([page.width,page.height,page.pages],[150,100,2]);
+    assert.ok(page.words.every(w=>w.x>=0 && w.x+w.w<=page.width && w.y>=0 && w.y+w.h<=page.height));
+    const next=await readPage(store,{...loc,page:2});
+    assert.deepEqual([next.width,next.height],[100,150]);
+    const ref={materialId:doc.id,page:1,region:{x:0,y:0,width:1,height:1}};
+    const [saved]=await sourceReferences(store,course.id,[ref]);
+    assert.match(saved.context,/HEADER/);
+    const image=await pdfPageImage(store,loc);
+    const original=await fs.readFile(image);
+    assert.equal(PNG.sync.read(original).height,900);
+    await fs.writeFile(file,onePagePDF());
+    await assert.rejects(readPage(store,loc),{status:409});
+    await assert.rejects(sourceReferences(store,course.id,[ref]),{status:409});
+    await assert.rejects(pdfPageImage(store,loc),{status:409});
+    assert.deepEqual(await fs.readFile(image),original);
+  }
+});
+
+test('大 PDF 原消息与课堂共用流式核验，旧登记缺页数时也能翻页',async t=>{
+  const dataDir=await fs.mkdtemp(path.join(os.tmpdir(),'mentory-large-page-'));
+  const {createApp}=await import('../server/app.mjs');
+  const app=await createApp({dataDir,port:0,mock:true,keyFile:''});
+  t.after(async()=>{await app.close();await fs.rm(dataDir,{recursive:true,force:true});});
+  const {store}=app,base=await app.listen();
+  const {course,teacher}=await store.createCourse({name:'长篇'});
+  const {registerCourseMaterials}=await import('../server/materials.mjs');
+  const {checkedSources}=await import('../server/video-classrooms.mjs');
+  const workPath='volume.pdf',filename=path.join(course.workDir,workPath);
+  const source=onePagePDF({second:true}).toString(),xref=source.indexOf('xref'),pos=201*1024**2;
+  const handle=await fs.open(filename,'w');
+  try{
+    await handle.write(source.slice(0,xref));
+    await handle.write(source.slice(xref).replace('startxref\n'+xref,'startxref\n'+pos),pos);
+  }finally{await handle.close();}
+  const doc=await registerCourseMaterials(store,teacher,{workPath});
+  assert.equal(doc.pages,2);
+  const message=await store.addMessage(teacher.id,{role:'user',text:'下一页',attachments:[{...doc,pages:null}]});
+  const url=base+'/api/teachers/'+encodeURIComponent(teacher.id)+'/messages/'+message.id+'/attachments/0/';
+  const page=await (await fetch(url+'page?page=1')).json();
+  assert.equal(page.pages,2);
+  const image=await fetch(url+'page-image?page=2');
+  assert.equal(image.status,200);
+  assert.ok((await image.arrayBuffer()).byteLength>0);
+  const [ref]=await checkedSources(store,store.getCourse(course.id),[{materialId:doc.id,page:2}]);
+  assert.match(ref.summary,/FOOTER/);
 });

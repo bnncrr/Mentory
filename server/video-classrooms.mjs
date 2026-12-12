@@ -10,7 +10,7 @@ import {classroomFailure,markClassroomCallSending,
   reserveClassroomCall,settleClassroomCall} from './classroom-budget.mjs';
 import {classroomCheckpoint,currentClassroomWork,openClassroomScratch,recordClassroomReply,reserveClassroomWork} from './classroom-work.mjs';
 import {sourceReferences} from './reader.mjs';
-import {materialEvidencePath,readEvidenceBytes} from './submission-evidence.mjs';
+import {materialEvidencePath,verifyEvidenceFile} from './submission-evidence.mjs';
 import {classroomForDisplay} from '../public/classroom-player/slide-layout.js';
 
 export async function checkedSources(store, course, refs) {
@@ -19,9 +19,9 @@ export async function checkedSources(store, course, refs) {
     const file = course.materials.find(file => file.id === ref?.materialId);
     if (!file) throw classroomFailure('请从当前课程的资料中选择出处。','VIDEO_INVALID',422);
     if (ref.page != null && (!Number.isSafeInteger(ref.page) || ref.page < 1 ||
-      (file.pages ? ref.page > file.pages : ref.page !== 1))) throw classroomFailure('资料页码超出范围。','VIDEO_INVALID',422);
+      (file.pages ? ref.page > file.pages : file.mime!=='application/pdf' && ref.page !== 1))) throw classroomFailure('资料页码超出范围。','VIDEO_INVALID',422);
     if (ref.offset != null && (!Number.isSafeInteger(ref.offset) || ref.offset < 0)) throw classroomFailure('资料位置无效。','VIDEO_INVALID',422);
-    const {problem} = await readEvidenceBytes(store.dataDir, materialEvidencePath(store.dataDir,file),file.sha256);
+    const {problem} = await verifyEvidenceFile(store.dataDir, materialEvidencePath(store.dataDir,file),file.sha256);
     if (problem) throw conflict('课堂资料' + problem + '，请重新准备。');
   }
   const verified = await sourceReferences({dataDir:store.dataDir,getCourse:()=>course}, course.id, refs,{renderImages:false});

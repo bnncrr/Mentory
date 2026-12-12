@@ -8,7 +8,7 @@ import {runLocalTool} from './local-tools.mjs';
 import MarkdownIt from 'markdown-it';
 import { SaxesParser } from 'saxes';
 import { atomicWrite } from './store.mjs';
-import {evidenceHash,readEvidenceBytes} from './submission-evidence.mjs';
+import {evidenceHash,readPreviewEvidence,verifyEvidenceFile} from './submission-evidence.mjs';
 
 const runtimeRequire=createRequire(new URL('../.runtime/package.json',import.meta.url));
 const chunkSize=6500;
@@ -34,14 +34,25 @@ async function find(store,courseId,id) {
   return {course,file};
 }
 async function findForPreview(store,courseId,id,{historical=false}={}) {
-  if (courseId && courseId!=='advisor') return find(store,courseId,id);
+  if (courseId && courseId!=='advisor'){
+    const {course,file}=await find(store,courseId,id);
+    if(file.mime==='application/pdf')return verifiedPreview(store,course,file);
+    if(file.source==='directory' && !file.relativePath.startsWith('source-collections/')){
+      const {problem,status}=await verifyEvidenceFile(store.dataDir,file.path,file.sha256);
+      if(problem)throw failure(problem,status);
+    }
+    return {course,file};
+  }
   const file = store.getAdvisorMaterial(id,{includeTrash:courseId==='advisor'}) ??
     (historical && courseId==='advisor' ? store.findUploadedOriginal(id) : undefined);
   if (!file || !courseId&&file.mime!=='application/pdf')throw failure('当前空间没有这份资料。',404);
   const workDir=file.locationCourseId ? store.getCourse(file.locationCourseId).workDir : path.join(store.dataDir,'headteacher');
-  const {bytes,problem,status}=await readEvidenceBytes(store.dataDir,file.path,file.sha256);
+  return verifiedPreview(store,{workDir},file);
+}
+async function verifiedPreview(store,course,file){
+  const {bytes,stat,problem,status}=await readPreviewEvidence(store.dataDir,file);
   if(problem)throw failure(problem,status);
-  return {course:{workDir},file,bytes};
+  return {course,file:stat?{...file,verifiedStat:stat}:file,bytes};
 }
 function physical(file,page) {
   if (!Number.isSafeInteger(page)||page<1||file.pages && page>file.pages) throw failure('请填写原 PDF 范围内的物理页码。');
@@ -54,7 +65,9 @@ export async function pdfPageImage(store,{courseId,id,page}) {
 async function cachedPageImage(course,file,page,bytes) {
   if (file.mime!=='application/pdf') throw failure('仅 PDF 有原页图。');
   physical(file,page);
-  const target=path.join(course.workDir,'reading-cache',file.sha256+'-'+page+'.png');
+  // Preserve old frozen references but never reuse pages or crops produced
+  // before the source digest was checked.
+  const target=path.join(course.workDir,'reading-cache','verified-'+file.sha256+'-'+page+'.png');
   if(await fs.stat(target).then(s=>s.isFile(),()=>false))return target;
   if(!images.has(target)) {
     images.set(target,(async()=>{
@@ -64,11 +77,19 @@ async function cachedPageImage(course,file,page,bytes) {
   }
   return images.get(target);
 }
-function readPdf(command,args,options,bytes) {
-  return runLocalTool(command,args,{...options,input:bytes});
+async function readPdf(file,command,args,options,bytes) {
+  const result=await runLocalTool(command,args,{...options,input:bytes});
+  // Large originals are hashed in a stream. Discard the page if the file
+  // changed while Poppler was reading it, before publishing any cache entry.
+  if(file.verifiedStat){
+    const current=await fs.lstat(file.path);
+    if(['dev','ino','size','ctimeMs'].some(key=>current[key]!==file.verifiedStat[key]))
+      throw failure('原件已变更，请重新核对。',409);
+  }
+  return result;
 }
 async function pdfText(file,page,bytes) {
-  const {stdout}=await readPdf('pdftotext',['-cropbox','-f',String(page),'-l',String(page),'-bbox-layout',bytes?'-':file.path,'-'],
+  const {stdout}=await readPdf(file,'pdftotext',['-cropbox','-f',String(page),'-l',String(page),'-bbox-layout',bytes?'-':file.path,'-'],
     {timeout:25000,maxBuffer:6*1024*1024},bytes);
   const parser=new SaxesParser(),words=[];let width=0,height=0,word=null,text='',newLine=false;
   parser.on('opentag',({name,attributes:a})=>{
@@ -85,7 +106,13 @@ async function pdfText(file,page,bytes) {
   // A PDF font can map a glyph to a control character that Poppler writes verbatim.
   // Keep the page and its word coordinates readable even when that glyph has no XML representation.
   const xml=stdout.replace(/[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu,'\uFFFD');
-  parser.write(xml).close();return {words,text,width,height};
+  parser.write(xml).close();
+  const {stdout:info}=await readPdf(file,'pdfinfo',['-f',String(page),'-l',String(page),'-box',bytes?'-':file.path],
+    {timeout:20000,maxBuffer:2*1024*1024},bytes);
+  const rotation=Number(info.match(/^Page(?:\s+\d+)?\s+rot:\s*(-?\d+)/mi)?.[1]);
+  if(Math.abs(rotation)%180===90)[width,height]=[height,width];
+  const pages=Number(info.match(/^Pages:\s*(\d+)/m)?.[1])||file.pages||page;
+  return {words,text,width,height,pages};
 }
 export async function materialText(file) {
   if (plainText.test(file.name)) return fs.readFile(file.path,'utf8');
@@ -105,7 +132,7 @@ export function readSavedAttachmentPage(file,bytes,{url,page,offset}) {
 export async function savedAttachmentPageImage(file,bytes,page) {
   if(file.mime!=='application/pdf')throw failure('仅 PDF 有原页图。');
   physical(file,page);
-  const {stdout}=await readPdf('pdftoppm',['-cropbox','-f',String(page),'-l',String(page),'-scale-to','1350','-singlefile','-png',bytes?'-':file.path],
+  const {stdout}=await readPdf(file,'pdftoppm',['-cropbox','-f',String(page),'-l',String(page),'-scale-to','1350','-singlefile','-png',bytes?'-':file.path],
     {encoding:'buffer',timeout:45000,maxBuffer:14*1024*1024},bytes);
   if(!stdout.length)throw failure('此页暂时无法生成预览，可打开原 PDF 查看。',422);
   return stdout;
@@ -115,7 +142,7 @@ async function readFilePage(file,{courseId,id,page,offset,bytes,originalUrl}) {
     physical(file,page);
     const data=await pdfText(file,page,bytes);
     const params=new URLSearchParams({courseId,id,page});
-    return {kind:'pdf',page,pages:file.pages||page,image:originalUrl ? originalUrl+'/page-image?page='+page : '/api/materials/page-image?'+params,...data};
+    return {kind:'pdf',page,image:originalUrl ? originalUrl+'/page-image?page='+page : '/api/materials/page-image?'+params,...data};
   }
   if(file.mime?.startsWith('image/'))return {kind:'image',image:originalUrl??file.url,text:''};
   const source=bytes && plainText.test(file.name) ? bytes.toString('utf8')
@@ -161,7 +188,7 @@ function regionText(data,region) {
 }
 async function cropImage(course,file,original,page,region) {
   const key=createHash('sha256').update(JSON.stringify([file.sha256,page,region])).digest('hex');
-  const target=path.join(course.workDir,'reading-cache','region-'+key+'.png');
+  const target=path.join(course.workDir,'reading-cache', (file.mime==='application/pdf'?'verified-region-':'region-')+key+'.png');
   if(await fs.stat(target).then(s=>s.isFile(),()=>false))return target;
   if(!images.has(target))images.set(target,(async()=>{
     const sharp=runtimeRequire('sharp');

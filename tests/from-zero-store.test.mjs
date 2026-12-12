@@ -105,7 +105,8 @@ test('from zero, advisor creates four courses, saves scoped agreements and impor
     for (const hash of hashes) imported.add(hash);
     const sourceAgreement=await fs.readFile(join(directory,'AGENTS.md'),'utf8');
     const archivedAgreement=store.getCourse(courseId).materials.find(file=>file.name==='AGENTS.md');
-    assert.equal(archivedAgreement.path,join(destination,'AGENTS.md'));
+    assert.equal(archivedAgreement.sourcePath,join(destination,'AGENTS.md'));
+    assert.notEqual(archivedAgreement.path,archivedAgreement.sourcePath);
     assert.equal(await fs.readFile(archivedAgreement.path,'utf8'),sourceAgreement);
     assert.equal(store.readAgreementFile('course',courseId).markdown,markdown);
     sourceCounts.push(sourceDocs.size);
