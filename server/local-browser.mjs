@@ -17,7 +17,9 @@ export async function launchLocalChromium(options, {root=ROOT,browserType}={}) {
       }
     }
     const executablePath = localSetting('CHROMIUM_PATH');
-    return await browserType.launch({...(executablePath ? {executablePath} : {}),...options});
+    // Mentory drains requests and closes its browsers on shutdown. Playwright's
+    // default SIGINT handler would terminate the server with code 130 first.
+    return await browserType.launch({handleSIGINT:false,handleSIGTERM:false,...(executablePath ? {executablePath} : {}),...options});
   } catch (cause) {
     throw Object.assign(new Error('此功能需要 Chromium。请安装 Playwright Chromium，或用 MENTORY_CHROMIUM_PATH 指定本机浏览器。',{cause}),{
       status:503,code:'LOCAL_CHROMIUM_UNAVAILABLE',

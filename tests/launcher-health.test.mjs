@@ -359,3 +359,12 @@ test('重启等待可重试已关闭的连接，最终必须验明服务身份',
   await assert.rejects(waitForMentory(url), /无法确认为 Mentory/);
   assert.equal(requests, 5);
 });
+
+test('黑板截图浏览器仍在运行时 Ctrl+C 由服务完成关停', {skip:process.platform==='win32'},async()=>{
+  await promisify(execFile)(process.execPath,['--input-type=module','-e',`
+    import {launchLocalChromium} from './server/local-browser.mjs';
+    const browser=await launchLocalChromium({headless:true});
+    process.once('SIGINT',async()=>{await browser.close();});
+    process.kill(process.pid,'SIGINT');
+  `],{cwd:ROOT,timeout:15000});
+});
