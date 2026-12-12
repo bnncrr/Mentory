@@ -4,6 +4,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { atomicWrite } from './store.mjs';
 import { modelRegistrations, nativeImageSupport } from './model-selection.mjs';
 import {appIdentity, localSetting} from './config.mjs';
+import {environmentKey, matchedProvider, providerResponse, probe} from './model-providers.mjs';
 
 const protocols = new Set(['deepseek', 'openai-completions', 'openai-responses', 'anthropic-messages']);
 // Reading the settings dialog must not reconfigure a running lesson. Stage the
@@ -11,7 +12,7 @@ const protocols = new Set(['deepseek', 'openai-completions', 'openai-responses',
 const pendingLists = new WeakMap();
 const externalCredentialFingerprints = new WeakMap();
 const credentialScopes = new WeakMap();
-const discoveryScope = (id, profile, key) => createHash('sha256').update(JSON.stringify([id, profile.protocol, profile.baseUrl, key])).digest('hex');
+const discoveryScope = (id, profile, key) => createHash('sha256').update(JSON.stringify([id, profile.protocol, profile.baseUrl, profile.environmentKey, key])).digest('hex');
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const isLocal = url => ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
 const secretPath = (config, ref) => {
@@ -21,7 +22,7 @@ const secretPath = (config, ref) => {
 function endpoint(value, protocol) {
   let url;
   try { url = new URL(value); } catch { throw invalid('请填写完整的 API 根地址。'); }
-  if (url.username || url.password || url.search || url.hash ||
+  if (url.username || url.password || /[?#]/.test(url.href) ||
       !(url.protocol === 'https:' || url.protocol === 'http:' && isLocal(url))) {
     throw invalid('请使用 HTTPS 根地址，本机服务也可用 HTTP。地址中不能包含密钥、查询或片段。');
   }
@@ -62,6 +63,7 @@ export function observeExternalConnectionKey(config, key) {
   config.externalConfigured = !!key;
 }
 export async function readConnectionKey(config) {
+  if (config.environmentKey) return environmentKey(config);
   let key;
   if (config.secretRef) {
     key = (await fs.readFile(secretPath(config, config.secretRef), 'utf8').catch(() => '')).trim();
@@ -139,9 +141,21 @@ export function connectionDraft(config, input, { requireModel = true } = {}) {
   const knownImages = nativeImageSupport(model, baseUrl, protocol);
   const supportsImages = knownImages ?? (input.supportsImages ?? (match && previous.model === model && previous.supportsImages)) === true;
   const profile = { id: previous?.id || randomUUID(), protocol, baseUrl, model, supportsImages };
+  const displayName=String(input.displayName ?? previous?.displayName ?? '').trim();
+  if (displayName) profile.displayName=displayName;
+  profile.presetId=input.presetId ?? previous?.presetId;
+  if (!matchedProvider(profile)) profile.presetId='custom';
   if (match && previous.secretRef) profile.secretRef = previous.secretRef;
   if (match && previous.externalCredential) profile.externalCredential = true;
   const apiKey = String(input.apiKey ?? '').trim();
+  const source=input.environmentKey ?? (match && !apiKey ? previous?.environmentKey : undefined);
+  if (source) {
+    if (apiKey) throw invalid('请选择一种凭据来源。');
+    profile.environmentKey=source;
+    environmentKey(profile);
+    delete profile.secretRef;
+    delete profile.externalCredential;
+  }
   if (apiKey && (!/^[!-~]+$/.test(apiKey) || apiKey.length > 8192)) throw invalid('API Key 包含无效字符，请重新粘贴。');
   return { profile, previous, apiKey };
 }
@@ -152,7 +166,7 @@ export function pendingConnectionNotice(config) {
   }
 }
 function inferenceTargetRevision(config, profile, registration) {
-  const credential = profile.externalCredential ? config.externalInferenceEpoch : profile.secretRef;
+  const credential = profile.externalCredential || profile.environmentKey ? config.externalInferenceEpoch : profile.secretRef;
   return createHash('sha256').update(JSON.stringify([
     'inference', connectionIdentity(profile), profile.model, credential, registration,
   ])).digest('hex');
@@ -161,13 +175,16 @@ export function inferenceRevision(config, model = config.model, profile = config
   const registration = modelRegistrations({ ...profile, maxTokens:config.maxTokens }).find(entry => entry.id === model);
   if (registration) return inferenceTargetRevision(config, profile, registration);
 }
-export function connectionView(config, store) {
+export function connectionView(config, store, details=false) {
   const view = profile => {
     const { id, protocol, model, baseUrl, supportsImages, secretRef, externalCredential } = profile;
     return { id, protocol, model, baseUrl, supportsImages, modelRevision: connectionModelRevision(profile),
+      displayName:profile.displayName, presetId:profile.presetId, environmentKey:profile.environmentKey,
+      ...(details && {modelIds:profile.discoveredModels?.map(entry=>entry.id??entry), enabledModels:profile.enabledModels}),
       saved:config.savedConnections.has(id), modelListRead:!!profile.discoveredModels?.length,
       inferenceStatus:store.latestConnectionInference(inferenceRevision(config, model, profile), model) ?? 'unverified',
-      hasCredential: !!secretRef && (id !== config.id || config.configured) || !!externalCredential && config.externalConfigured };
+      hasCredential: !!secretRef && (id !== config.id || config.configured) || !!externalCredential && config.externalConfigured ||
+        !!profile.environmentKey && !!process.env[profile.environmentKey]?.trim() };
   };
   return { ...view(config), connections: config.profiles.map(view), configured: config.configured, mock: config.mock,
     mode: config.mock ? 'mock' : 'live', version: appIdentity.version,
@@ -178,24 +195,38 @@ export function connectionIdentity(profile) {
 }
 export function connectionModelRevision(config) {
   return createHash('sha256').update(JSON.stringify([config.id, config.protocol, config.baseUrl, config.model,
-    config.supportsImages, config.secretRef, config.discoveredModels])).digest('hex');
+    config.supportsImages, config.secretRef, config.discoveredModels,
+    ...(config.environmentKey || config.enabledModels || config.displayName ? [config.environmentKey,config.enabledModels,config.displayName] : [])])).digest('hex');
 }
-export async function saveConnection(config, store, input) {
-  const draftId = input.id ?? config.id;
+const writes = new WeakMap();
+export function saveConnection(config, store, input) {
+  const write=(writes.get(config)??Promise.resolve()).then(()=>commitConnection(config,store,input));
+  writes.set(config,write.catch(()=>{}));
+  return write;
+}
+async function commitConnection(config, store, input) {
+  const standby=input.activate===false;
+  const draftId = input.draftId ?? input.id ?? config.id;
   const { profile, previous, apiKey } = connectionDraft(config, input);
+  if (standby && profile.id===config.id) throw invalid('当前连接只能保存并应用，或另存为新连接。');
   const keyConfig = { ...profile, dataDir: config.dataDir, keyFile: config.keyFile };
   const key = apiKey || await readConnectionKey(keyConfig);
   const replacingKey = apiKey && (!profile.secretRef || apiKey !== await readConnectionKey(keyConfig).catch(() => undefined));
   const scope = discoveryScope(draftId, profile, key);
   const staged = pendingLists.get(config)?.get(scope);
   if (staged) profile.discoveredModels = staged;
-  else if (!replacingKey && !previous?.externalCredential && previous?.baseUrl === profile.baseUrl && previous.protocol === profile.protocol && previous.discoveredModels) {
+  else if (!replacingKey && !previous?.externalCredential && previous?.environmentKey===profile.environmentKey && previous?.baseUrl === profile.baseUrl && previous.protocol === profile.protocol && previous.discoveredModels) {
     profile.discoveredModels = previous.discoveredModels;
   }
+  const enabled=input.enabledModels ?? (profile.discoveredModels && previous?.enabledModels);
+  if (Array.isArray(enabled)) {
+    const choices=new Set(enabled);
+    profile.enabledModels=[...new Set([profile.model,...(profile.discoveredModels??[]).map(m=>m.id??m).filter(id=>choices.has(id))])];
+  }
   const scopeBefore = credentialScopes.get(config);
-  const classroomScope = await credentialScope(config,profile,key);
+  const classroomScope = standby ? scopeBefore : await credentialScope(config,profile,key);
   const changedEndpoint = connectionIdentity(config) !== connectionIdentity(profile);
-  const changedDestination = changedEndpoint || scopeBefore?.credentialIdentity !== classroomScope?.credentialIdentity;
+  const changedDestination = !standby && (changedEndpoint || scopeBefore?.credentialIdentity !== classroomScope?.credentialIdentity);
   const pendingConnectionConsent = changedDestination
     ? (needsConsent(config,store) ? randomUUID() : null)
     : config.pendingConnectionConsent;
@@ -206,6 +237,7 @@ export async function saveConnection(config, store, input) {
     profile.secretRef = randomUUID();
     delete profile.externalCredential;
     await fs.mkdir(path.join(config.dataDir, '.model-keys'), {mode: 0o700, recursive: true});
+    await fs.chmod(path.join(config.dataDir, '.model-keys'),0o700);
     await atomicWrite(secretPath(config, profile.secretRef), apiKey);
   }
   const profiles = previous ? config.profiles.map(p => p.id === previous.id ? profile : p) : [...config.profiles, profile];
@@ -213,26 +245,27 @@ export async function saveConnection(config, store, input) {
     // An external credential can change in an environment variable or external key
     // file between launches. Its tested permissions are valid only this session.
     const persisted = profiles.map(candidate => {
-      if (!candidate.externalCredential || !candidate.discoveredModels) return candidate;
+      if ((!candidate.externalCredential && !candidate.environmentKey) || !candidate.discoveredModels) return candidate;
       const {discoveredModels, ...publicFields} = candidate;
       return publicFields;
     });
-    await store.updateConfig({modelConnections: persisted, activeConnectionId: profile.id, model: profile.model,
+    await store.updateConfig(standby ? {modelConnections:persisted} : {modelConnections: persisted, activeConnectionId: profile.id, model: profile.model,
       baseUrl: profile.baseUrl, classroomDestination:classroomScope?.destination, pendingConnectionConsent, pendingConnectionReason});
   } catch (error) {
     if (replacingKey) await fs.unlink(secretPath(config, profile.secretRef)).catch(() => {});
     throw error;
   }
   pendingLists.get(config)?.delete(scope);
-  delete config.externalCredential;
-  delete config.secretRef;
-  delete config.discoveredModels;
-  Object.assign(config, profile, {profiles, configured: true, pendingConnectionConsent, pendingConnectionReason});
-  if (classroomScope) credentialScopes.set(config,classroomScope);
-  if (profile.externalCredential) observeExternalConnectionKey(config, key);
+  config.profiles=profiles;
+  if (!standby) {
+    for (const field of ['externalCredential','environmentKey','secretRef','discoveredModels','enabledModels','displayName']) delete config[field];
+    Object.assign(config, profile, {configured: true, pendingConnectionConsent, pendingConnectionReason});
+    if (classroomScope) credentialScopes.set(config,classroomScope);
+    if (profile.externalCredential || profile.environmentKey) observeExternalConnectionKey(config, key);
+  }
   config.savedConnections.add(profile.id);
-  if (previous?.secretRef && previous.secretRef !== profile.secretRef) await fs.unlink(secretPath(config, previous.secretRef)).catch(() => {});
-  return connectionView(config, store);
+  if (previous?.secretRef && !profiles.some(p=>p.secretRef===previous.secretRef)) await fs.unlink(secretPath(config, previous.secretRef)).catch(() => {});
+  return {...connectionView(config, store,true),savedId:profile.id};
 }
 
 // Anthropic Messages can return the specific adaptive effort levels as part
@@ -254,33 +287,49 @@ function discoveredModel(row, anthropic) {
   return entry;
 }
 
-export async function discoverModels(config, input) {
-  const draftId = input.id ?? config.id;
-  const { profile, apiKey } = connectionDraft(config, input, { requireModel: false });
-  const key = apiKey || await readConnectionKey({ ...profile, dataDir: config.dataDir, keyFile: config.keyFile });
-  const anthropic = profile.protocol === 'anthropic-messages';
-  const url = anthropic ? profile.baseUrl + '/v1/models?limit=1000' : profile.baseUrl + '/models';
-  const headers = anthropic ? {'anthropic-version': '2023-06-01', ...(key ? {'x-api-key': key} : {})}
-    : key ? {Authorization: 'Bearer ' + key} : {};
-  let response;
-  try { response = await fetch(url, { headers, redirect: 'error', signal: AbortSignal.timeout(15000) }); }
-  catch { throw invalid('无法读取模型列表，请检查地址、网络和服务是否已启动。'); }
-  if (!response.ok) throw invalid('服务返回 HTTP ' + response.status + '。请核对地址和密钥；未提供列表的服务可以手填模型 ID。');
-  const result = await response.json().catch(() => ({}));
-  const candidates = Array.isArray(result.data) ? result.data
-    : result.models && !Array.isArray(result.models) ? Object.keys(result.models).map(id => ({id})) : [];
-  const entries = new Map();
-  for (const row of candidates) {
-    const model = discoveredModel(row, anthropic);
-    if (model) entries.set(row.id, model);
+export async function discoverModels(config,input,cancel) {
+  const draftId = input.draftId ?? input.id ?? config.id;
+  const testing = input.mode==='probe';
+  const { profile, apiKey } = connectionDraft(config,input,{requireModel:testing});
+  const key = apiKey || await readConnectionKey({...profile,dataDir:config.dataDir,keyFile:config.keyFile});
+  const timeout=AbortSignal.timeout(testing?30000:15000);
+  const signal=cancel?AbortSignal.any([timeout,cancel]):timeout;
+  if (testing) return probe(profile,key,signal);
+  const anthropic = profile.protocol==='anthropic-messages';
+  const headers = anthropic ? {'anthropic-version':'2023-06-01', ...(key && {'x-api-key':key})}
+    : key ? {Authorization:'Bearer '+key} : {};
+  const read = url => providerResponse(url,{headers,signal},response=>response.json());
+  const entries=new Map();
+  const add = row => {
+    const model=discoveredModel(row,anthropic);
+    if(model && (!key || !row.id.includes(key)))entries.set(row.id,model);
+  };
+  if (matchedProvider(profile)?.id==='ollama') {
+    const tags=await read(new URL('/api/tags',profile.baseUrl)).catch(()=>null);
+    if (Array.isArray(tags?.models)) for(const entry of tags.models)add({id:entry.name??entry.model});
   }
-  const models = [...entries.keys()].sort();
-  if (!models.length) throw invalid('服务未返回模型 ID，可以手动填写。');
-  if (!pendingLists.has(config)) pendingLists.set(config, new Map());
-  const lists = pendingLists.get(config);
-  const scope = discoveryScope(draftId, profile, key);
+  if (!entries.size) {
+    const url=new URL(profile.baseUrl+(anthropic?'/v1/models?limit=1000':'/models'));
+    const cursors=new Set();
+    while (true) {
+      const result=await read(url);
+      const candidates=Array.isArray(result?.data)?result.data:
+        Array.isArray(result?.models)?result.models.map(row=>({id:row?.name??row?.model??row?.id})):
+        Object.keys(result?.models??{}).map(id=>({id}));
+      for(const row of candidates)add(row);
+      if (!anthropic || !result.has_more)break;
+      if (!result.last_id || cursors.has(result.last_id))throw invalid('列表分页异常，请重试或手填模型 ID。');
+      cursors.add(result.last_id);
+      url.searchParams.set('after_id',result.last_id);
+    }
+  }
+  const models=[...entries.keys()].sort();
+  if(!models.length)throw invalid('服务未返回模型 ID，可以手动填写。');
+  if(!pendingLists.has(config))pendingLists.set(config,new Map());
+  const lists=pendingLists.get(config);
+  const scope=discoveryScope(draftId,profile,key);
   lists.delete(scope);
-  lists.set(scope, models.map(id => entries.get(id)));
-  if (lists.size > 32) lists.delete(lists.keys().next().value);
-  return {ok: true, models, message: '已读取 ' + models.length + ' 个模型。此检查只读取列表。'};
+  lists.set(scope,models.map(id=>entries.get(id)));
+  if(lists.size>32)lists.delete(lists.keys().next().value);
+  return {ok:true,models,message:'已读取 '+models.length+' 个模型。列表不代表推理权限。'};
 }

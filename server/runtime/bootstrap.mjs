@@ -39,14 +39,8 @@ const applicationBundles = [
   'ds-bot',
 ];
 
-export function nativeBaseURL(baseURL) {
-  if (!baseURL) return undefined;
-  const url = new URL(baseURL);
-  if (url.origin === 'https://api.deepseek.com' && ['', '/', '/v1', '/v1/'].includes(url.pathname)) {
-    return 'https://api.deepseek.com/anthropic';
-  }
-  return baseURL.replace(/\/$/,'');
-}
+import {nativeBaseURL} from "../model-providers.mjs";
+export {nativeBaseURL};
 
 async function ensureDirectory(directory) {
   await mkdir(directory, {recursive: true, mode: 0o700});

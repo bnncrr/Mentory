@@ -34,6 +34,7 @@ import { createStore } from './store.mjs';
 import {appIdentity, configuration, safeError, localSetting} from './config.mjs';
 import {classifyError, studentError, studentRunView} from './error-copy.mjs';
 import {modelUsage} from './model-usage.mjs';
+import {providers} from './model-providers.mjs';
 import { restoreConnections, readExternalConnectionKey, readConnectionKey, saveConnection, discoverModels, connectionView,
   connectionIdentity, connectionModelRevision, inferenceRevision, observeExternalConnectionKey,
   pendingConnectionNotice, initializeClassroomConnection, activeConnectionKey, runCredentialIdentity,
@@ -1359,6 +1360,10 @@ export async function createApp(overrides={}) {
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache','Connection':'keep-alive'});res.write(`event: workspace\ndata: ${JSON.stringify({id:workspaceId})}\n\n`);clients.add(res);const keep=setInterval(()=>res.write(': ping\n\n'),20000);req.on('close',()=>{clearInterval(keep);clients.delete(res);});return;
     }
     if(req.method==='GET'&&route==='/api/speech/settings')return json(res,await speech.settings());
+    if(req.method==='GET'&&route==='/api/settings/providers'){
+      requireModelWorkspace();
+      return json(res,{providers,...connectionView(config,store,true)});
+    }
     if(req.method==='GET'&&route==='/api/settings/model-usage'){
       const timeZone=url.searchParams.get('timeZone')||undefined;
       if(timeZone)try{new Intl.DateTimeFormat('en',{timeZone});}
@@ -1835,6 +1840,11 @@ export async function createApp(overrides={}) {
         } finally { switching = false; void wakeSchedules().catch(scheduleError); }
       }
       if(route==='/api/settings') {
+        requireModelWorkspace();
+        if(input.activate===false){
+          const result=await saveConnection(config,store,input);
+          return json(res,{...result,agentAccess:agentAccessSettings(store)});
+        }
         if(store.getState().running.length||reservations.size||activeJobs.size)throw fail('请先结束正在进行的回复，再修改连接。',409);
         switching=true;
         try {
@@ -1844,7 +1854,12 @@ export async function createApp(overrides={}) {
         } finally { switching=false; void wakeSchedules().catch(scheduleError); }
       }
       if(route==='/api/settings/test') {
-        return json(res,await discoverModels(config,input));
+        requireModelWorkspace();
+        const controller=new AbortController();
+        const abort=()=>controller.abort();
+        res.once('close',abort);
+        try {return json(res,await discoverModels(config,input,controller.signal));}
+        finally {res.off('close',abort);}
       }
     }
     if(req.method==='GET'&&route.startsWith('/files/')) {
