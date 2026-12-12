@@ -92,24 +92,18 @@ export function renderVideoPoster(artifact) {
     (foot?'<span class="video-poster-foot">'+esc(foot)+'</span>':'')+'</div>';
 }
 
-export function renderVideoCourseHome(root,{course,teachers,items,failed,dispatch}) {
+export function renderVideoCourseHome(root,{course,teachers,dispatch}) {
   const people=teachers.filter(person=>person.courseId===course?.id);
   const rail=people.map(person=>'<li><button type="button" class="person-row ui-row" data-course-teacher="'+esc(person.id)+'">'+
     '<span class="person-avatar" aria-hidden="true">'+teacherGlyph(person)+'</span><span class="person-copy"><strong>'+esc(person.name)+'</strong>'+
     '<small>'+esc(person.description||'课程老师')+'</small></span></button></li>').join('');
-  const rows=items.map(item=>{
-    const teacher=people.find(person=>person.id===item.teacherId)?.name;
-    const date=Date.parse(item.firstPublishedAt);
-    const detail=[teacher,Number.isFinite(date)?videoDate.format(date):''].filter(Boolean).join(' · ');
-    return '<a class="course-video-card" href="'+esc(videoAddress({courseId:course.id,videoId:item.classroomId}))+'">'+
-      renderVideoPoster(item)+'<strong>'+esc(item.title||'视频课堂')+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</a>';
-  }).join('');
-  const content=failed?'<div class="ui-state"><h3>暂时无法读取视频课堂</h3>'+courseButton('retry','重新加载')+'</div>':
-    rows?'<div class="course-video-grid">'+rows+'</div>':'<div class="ui-state"><h3>这门课还没有视频课堂</h3><p>可以在老师的私聊里请老师准备，确认视频计划后开始生成。</p></div>';
+  const recent=people.filter(t=>Date.parse(t.lastStudentAt)>0).sort((a,b)=>Date.parse(b.lastStudentAt)-Date.parse(a.lastStudentAt));
+  const last=recent[0] && recent[0].lastStudentAt!==recent[1]?.lastStudentAt && !course?.archived ? recent[0] : null;
+  const resume=last?courseButton('resume','继续与'+esc(last.name)+'学习','primary'):'';
   root.innerHTML='<section class="course-home"><header class="course-hub-head"><div class="course-hub-id"><h1>'+esc(course?.name??'课程')+'</h1>'+
     (course?.archived?'<p class="course-hub-meta">课程已归档 · 可回看视频</p>':'')+'</div></header>'+
-    (course?'<div class="course-home-actions" data-control-region="course-actions"><a class="ui-control ui-control--secondary" href="#files/'+segment(course.id)+'">打开资料库</a>'+courseButton('records','学习记录')+'</div>'+
-      '<div class="course-hub-grid"><main class="course-hub-main"><section class="video-library"><div class="section-head"><h2>视频课堂</h2></div>'+content+'</section></main>'+
+    (course?'<div class="course-home-actions" data-control-region="course-actions">'+resume+'<a class="ui-control ui-control--secondary" href="#files/'+segment(course.id)+'">打开资料库</a>'+courseButton('records','学习记录')+'</div>'+
+      '<div class="course-hub-grid"><main class="course-hub-main"><section class="video-library"><div class="section-head"><h2>视频课堂</h2></div><div data-video-list></div></section></main>'+
       '<aside class="course-hub-rail"><section class="rail-block"><div class="section-head"><h2>老师</h2></div>'+
       (rail?'<ul class="person-list">'+rail+'</ul>':'<p class="course-empty">还没有老师。</p>')+'</section></aside></div>':
       '<section class="ui-state" data-control-region="course-empty"><h2>没有可打开的课程</h2>'+courseButton('add-course','添加课程','primary')+'</section>')+'</section>';
@@ -117,8 +111,24 @@ export function renderVideoCourseHome(root,{course,teachers,items,failed,dispatc
     const teacher=event.target.closest('[data-course-teacher]');
     if(teacher){dispatch('teacher',teacher.dataset.courseTeacher);return;}
     const action=event.target.closest('[data-course-action]')?.dataset.courseAction;
-    if(action)dispatch(action);
+    if(action==='resume'&&last)dispatch('teacher',last.id);
+    else if(action)dispatch(action);
   };
+  const list=root.querySelector('[data-video-list]');
+  return items=>{
+    if(list?.isConnected)list.innerHTML=items===null?'<p role="status">正在加载视频课堂…</p>':courseVideos(course,people,items);
+  };
+}
+function courseVideos(course,people,items){
+  const rows=(items??[]).map(item=>{
+    const teacher=people.find(person=>person.id===item.teacherId)?.name;
+    const date=Date.parse(item.firstPublishedAt);
+    const detail=[teacher,Number.isFinite(date)?videoDate.format(date):''].filter(Boolean).join(' · ');
+    return '<a class="course-video-card" href="'+esc(videoAddress({courseId:course.id,videoId:item.classroomId}))+'">'+
+      renderVideoPoster(item)+'<strong>'+esc(item.title||'视频课堂')+'</strong>'+(detail?'<span>'+esc(detail)+'</span>':'')+'</a>';
+  }).join('');
+  return !items?'<div class="ui-state"><h3>暂时无法读取视频课堂</h3>'+courseButton('retry','重新加载')+'</div>':
+    rows?'<div class="course-video-grid">'+rows+'</div>':course.archived?'<p>暂无已发布视频。</p>':'<div class="ui-state"><h3>这门课还没有视频课堂</h3><p>可以在老师的私聊里请老师准备，确认视频计划后开始生成。</p></div>';
 }
 
 function renderClassroomPlan(input,action) {

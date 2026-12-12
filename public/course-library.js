@@ -98,7 +98,7 @@ function renderPlan(plan, courses) {
   return article;
 }
 
-export function createCourseLibrary({ api, libraryTeacher, showModal, closeModal, toast, handleError, refresh, isVisible, openReader, openConversation, getSnapshot, openGlobalAgreement, openCourseAgreement, editPlanDocument, onScopeChange }) {
+export function createCourseLibrary({ api, libraryReturn, showModal, closeModal, toast, handleError, refresh, isVisible, openReader, openConversation, getSnapshot, openGlobalAgreement, openCourseAgreement, editPlanDocument, onScopeChange }) {
   let scope, course, records=[], docs=[], trash=[], allCourses=[], filter='', version=0, listVersion=0;
   let tree=null, currentPath='', searchTimer;
   const reader=createLibraryReader({api});
@@ -349,7 +349,8 @@ export function createCourseLibrary({ api, libraryTeacher, showModal, closeModal
       <footer class="lib-footer">${trashButton()}</footer>`;
   }
   function courseContent(){
-    return `<div class="lib-heading"><h2>${esc(course.name)}${course.archived?' <small class="course-status-badge">已归档</small>':''}</h2><button class="ui-control ui-control--secondary" data-course-chat="${esc(libraryTeacher(course))}">回到私教</button></div>
+    const target=libraryReturn(course);
+    return `<div class="lib-heading"><h2>${esc(course.name)}${course.archived?' <small class="course-status-badge">已归档</small>':''}</h2><button class="ui-control ui-control--secondary" data-course-chat="${esc(target?.id??course.teacherId)}">${target?.role==='group'?'返回群聊 · '+esc(target.name):'回到私教'}</button></div>
       <section class="lib-course-docs"><h3>课程文档</h3><div class="lib-document-directory"><ul class="lib-space-documents" aria-label="课程文档">${docs.map(doc=>fileButton(doc,doc.title,`data-lib-document="${esc(doc.name)}"`)).join('')}</ul>${memoryList()}</div></section>
       ${directoryContent('课程文件',courseFileCount(course))}
       <footer class="lib-footer"><button class="ui-control ui-control--quiet" data-course-record="${esc(course.id)}">查看学习记录与原答</button>${trashButton()}</footer>`;

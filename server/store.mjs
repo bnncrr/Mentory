@@ -586,7 +586,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
   };
   store.getWorkspace = () => ({id:state.workspaceId,
     showcase:state.workspaceKind==='teaching-showcase' || (state.messages.advisor||[]).some(message=>message.source?.kind==='showcase-student')});
-  const teacherView = teacher => ({...copy(teacher), ...(teacher.onboarding && {onboarding:onboardingView(teacher, teacher.courseId ? getCourse(state, teacher.courseId) : null)}), recentTopic:lastTopic(state.messages[teacher.id])});
+  const teacherView = teacher => ({...copy(teacher), ...(teacher.onboarding && {onboarding:onboardingView(teacher, teacher.courseId ? getCourse(state, teacher.courseId) : null)}), recentTopic:lastTopic(state.messages[teacher.id]),
+    lastStudentAt:state.messages[teacher.id]?.findLast(message=>message.role==='user' && message.source?.kind!=='delegation')?.createdAt});
   store.getState = () => ({ workspace:store.getWorkspace(), activity: activityByDay(state), teachers: state.teachers.map(teacherView), groups:copy(state.groups), courses: state.courses.map(courseView), agreement: readDocument(null)?.markdown ?? '', advisorFiles: store.getAdvisorFiles(), advisorLibrary: copy(state.advisorLibrary||{}), preferencesVersion: state.preferencesVersion, plan: copy(state.plan), config: copy(state.config), running: copy(Object.values(state.runs).filter(r => activeStatus.has(r.status))) });
   store.getTeacher = id => teacherView(getTeacher(state, id));
   store.readTeacherDocument = (teacherId, kind) => {

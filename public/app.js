@@ -144,18 +144,21 @@ async function openCourseHome(cid,request=++navigationRequest,address=location.h
    spaces.reveal(course?.id);
    renderNavigation();
  }
- let items=[],failed=false;
- if(course){
-   try{items=list((await api('/api/video-classrooms?'+new URLSearchParams({courseId:cid}))).classrooms);}
-   catch{failed=true;}
- }
  if(!currentNavigation(request,address)||ui.view!=='course')return;
- renderVideoCourseHome($('#content-view'),{course,teachers:teachers(),items,failed,dispatch:(action,value)=>{
+ const videos=renderVideoCourseHome($('#content-view'),{course,teachers:teachers(),dispatch:(action,value)=>{
    if(action==='add-course')$('#add-course').click();
    if(action==='records')void showRecords(cid);
    if(action==='teacher')void selectTeacher(value).catch(handleError);
-   if(action==='retry')void openCourseHome(cid).catch(handleError);
+   if(action==='retry')void loadVideos();
  }});
+ async function loadVideos(){
+   videos(null);
+   let items=[];
+   try{items=list((await api('/api/video-classrooms?'+new URLSearchParams({courseId:cid}))).classrooms);}
+   catch{items=undefined;}
+   if(currentNavigation(request,address)&&ui.view==='course'&&ui.courseHomeId===cid)videos(items);
+ }
+ if(course)void loadVideos();
 }
 
 function videoCourse() {
@@ -894,7 +897,7 @@ function renderAdvisor(){
  advisorDay={id,date};
  root.innerHTML=advisorOverview(state.getSnapshot(),now);
  const scroll=$('.heat-scroll',root);
- const restoreScroll=()=>{if(scroll.isConnected)scroll.scrollLeft=previousScroll ?? scroll.scrollWidth;};
+ const restoreScroll=()=>{if(scroll?.isConnected)scroll.scrollLeft=previousScroll ?? scroll.scrollWidth;};
  restoreScroll();
  if(root.hidden)requestAnimationFrame(restoreScroll);
  if(day)root.querySelector('[data-day="'+CSS.escape(day)+'"]')?.focus({preventScroll:true});
@@ -1125,8 +1128,10 @@ function renderMessages(){
  const config=state.getSnapshot().config;
  const needsSetup=isHead()&&config?.configured===false&&config.mode!=='mock';
  const fullAccess=needsSetup && config.agentAccess?.mode==='danger-full-access';
- const setup=needsSetup?'<button class="prompt-pill" data-first-connection>连接我的模型</button>'+
+ const setup=needsSetup?'<button class="ui-control ui-control--primary" data-first-connection>连接我的模型</button>'+
    (fullAccess?'<p>当前为「本机用户权限」，老师可读写你的本机文件并运行程序。可在输入框旁的「权限」中调整。</p>':''):'';
+ const prompts=surface.welcome.querySelector('.welcome-pills');
+ if(prompts)prompts.hidden=needsSetup;
  if(surface.setup._rendered!==setup){surface.setup._rendered=setup;surface.setup.innerHTML=setup;}
  surface.finalRun=last?.role==='assistant'?last.runId:null;
  renderStream();
@@ -2776,6 +2781,8 @@ function preferencesForm({settings=false,tab,courseId='',returnToDraft=false}={}
 }
 function libraryScopeForEntry(){
   if(ui.view==='chat')return currentCourse()?.id || 'advisor';
+  if(ui.view==='course'&&ui.courseHomeId)return ui.courseHomeId;
+  if(ui.view==='video'&&videoCourse())return videoCourse().id;
   const last=localStorage.getItem(workspaceKey('library-scope'));
   if(last==='advisor'||courses().some(c=>c.id===last))return last;
   return 'advisor';
@@ -2787,10 +2794,12 @@ async function switchView(view,libraryId,libraryPath,address,request=++navigatio
   if(!await prepareNavigation(request)||request!==navigationRequest)return;
   await pauseArtifactPlayer();
   if(!currentNavigation(request,fromAddress))return;
+  const scope=view==='files'?(libraryId||libraryScopeForEntry()):null;
+  if(view==='files'&&ui.view!=='files')libraryOrigin=ui.view==='chat'?ui.teacherId:null;
   ui.courseVideos=null;
   ui.video=null;
   renderStage();
-  const scope=view==='files'?(libraryId||libraryScopeForEntry()):null;
+
   ui.view=view;$('#workspace').hidden=view!=='chat';$('#content-view').hidden=view==='chat';
   closeNavigation();
   writeAddress(address || (view==='files'?'#files/'+encodeURIComponent(scope):view==='plan'?'#plan':'#chat/'+encodeURIComponent(ui.teacherId)));
@@ -2842,8 +2851,13 @@ const spaces=createCourseSpaces({element:$('#active-tutors'),filter:$('#course-s
   },
   selectTeacher:id=>selectTeacher(id).catch(handleError)});
 const directory=createCourseDirectory({courses,teachers:contacts,showModal,closeModal,selectTeacher,changeArchive,renameCourse,deleteCourse,report:handleError});
-const libraryTeacher=course=>currentTeacher()?.courseId===course.id?ui.teacherId:course.teacherId;
-const library = createCourseLibrary({ api, libraryTeacher, showModal, closeModal, toast, handleError, refresh: showFiles, getSnapshot:()=>state.getSnapshot(),
+let libraryOrigin;
+const libraryReturn=course=>contacts().find(t=>t.id===libraryOrigin&&t.courseId===course.id)
+  ?? teachers().find(t=>t.id===course.teacherId);
+const libraryTutor=course=>teachers().find(t=>t.id===libraryOrigin&&t.courseId===course.id&&t.role==='tutor')
+  ?? teachers().find(t=>t.courseId===course.id&&t.id===course.teacherId&&t.role==='tutor');
+const libraryUpload=course=>currentTeacher()?.courseId===course.id?ui.teacherId:course.teacherId;
+const library = createCourseLibrary({ api, libraryReturn, showModal, closeModal, toast, handleError, refresh: showFiles, getSnapshot:()=>state.getSnapshot(),
  openGlobalAgreement:()=>preferencesForm(),openCourseAgreement:courseId=>preferencesForm({courseId}),
  openConversation:address=>{
    if(ui.sending||ui.captureLock)return;
@@ -2864,7 +2878,8 @@ const library = createCourseLibrary({ api, libraryTeacher, showModal, closeModal
  }, openReader:async(c,file,page)=>{
    if(!file)return;
    closeModal();
-   const id=c?libraryTeacher(c):'advisor';
+   const id=c?libraryTutor(c)?.id:'advisor';
+   if(!id){toast('没有可共读的本课私教。',true);return;}
    await selectTeacher(id);
    if(ui.view==='chat'&&ui.teacherId===id&&ui.detail)tutorReader.open(file.id,page?{page}:null,file);
  }, isVisible: () => ui.view === 'files' });
@@ -3153,10 +3168,10 @@ function bindEvents() {
  if(!showcase)voiceInput=bindVoiceInput({input:$('#message-input'),button:$('#voice-button'),panel:$('#voice-panel'),context:()=>ui.view+'-'+ui.teacherId,openSettings:()=>preferencesForm({settings:true,tab:'speech'}),locked,toast});
  for (const area of [$('#content-view'), $('#modal')]) area.addEventListener('click', e => library.click(e));
 installCodeCopy();
- $('#advisor-panel').onclick=e=>{if(e.target.closest('#advisor-edit-plan'))switchView('plan').catch(handleError);if(e.target.closest('[data-browse-courses]'))directory.open();const course=e.target.closest('[data-advisor-course]');if(course){
+ $('#advisor-panel').onclick=e=>{if(e.target.closest('[data-start-course]'))addCourse();if(e.target.closest('#advisor-edit-plan'))switchView('plan').catch(handleError);if(e.target.closest('[data-browse-courses]'))directory.open();const course=e.target.closest('[data-advisor-course]');if(course){
    const selected=courses().find(c=>c.id===course.dataset.advisorCourse);
    if(!selected)return;
-   selectTeacher(selected.teacherId).catch(handleError);
+   location.hash=courseAddress(selected.id);
  }};$('#pinned-advisor').onclick=e=>{const t=e.target.closest('[data-teacher]');if(t)selectTeacher(t.dataset.teacher).catch(handleError);};$('#add-course').onclick=sidebarAction(addCourse);
  $('#plan-nav').onclick=sidebarAction(()=>switchView('plan'));
  $('#files-nav').onclick=sidebarAction(()=>switchView('files'));
@@ -3196,7 +3211,7 @@ installCodeCopy();
    if(upload){
      const scope=upload.dataset.courseUpload,course=courses().find(item=>item.id===scope);
      if(scope!=='advisor'&&!course)return;
-     pickUpload({courseId:course?.id??null,teacherId:course?libraryTeacher(course):'advisor',attach:false,folder:upload.dataset.folder||''});
+     pickUpload({courseId:course?.id??null,teacherId:course?libraryUpload(course):'advisor',attach:false,folder:upload.dataset.folder||''});
    }
    const record=e.target.closest('[data-course-record]');if(record)showRecords(record.dataset.courseRecord);
    const scan=e.target.closest('[data-course-scan]');if(scan)scanCourse(scan.dataset.courseScan,scan);

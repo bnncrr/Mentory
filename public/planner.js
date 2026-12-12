@@ -67,7 +67,9 @@ export function buildHeatmapModel(state,nowDate=new Date()) {
   return {weeks,months:months.slice(-12),activeDays,streak,todayKey};
 }
 function heatmap(state,nowDate) {
+  if(!Object.keys(state.activity??{}).length)return '';
   const {weeks,months,activeDays,streak,todayKey}=buildHeatmapModel(state,nowDate);
+  if(!activeDays)return '';
   const days=weeks.flat(), selected=days.find(cell=>!cell.future&&cell.key===heatState.key);
   if(!selected)heatState.key='';
   const focusKey=selected?.key||todayKey;
@@ -93,10 +95,13 @@ function overviewTask(task,courses,today) {
 export function advisorOverview(state,nowDate=new Date()) {
   const {plan={},courses=[],teachers=[]}=state, today=stamp(nowDate);
   const activeCourses=courses.filter(c=>!c.archived);
+  const starter=showcase?'':state.config?.configured||state.config?.mode==='mock'
+    ? '<button class="ui-control ui-control--primary" data-start-course>添加第一门课</button><p>也可以直接把资料发给班主任。</p>'
+    : '<p>连接模型后就能开始对话。也可以先添加课程或上传资料。</p>';
   const next=(plan.items||[]).filter(t=>!t.done).sort((a,b)=>(nextDate(a,today)||'9999-99').localeCompare(nextDate(b,today)||'9999-99')).slice(0,3);
   return `<div class="overview-wrap"><div class="overview-head"><h2>全科学习总览</h2><time>${fmt(nowDate,{month:'long',day:'numeric',weekday:'long'})}</time></div>${heatmap(state,nowDate)}
-    <section class="overview-agenda"><header class="section-top"><h3>接下来的安排</h3><button id="advisor-edit-plan" class="ui-control ui-control--quiet link-control">查看学习安排 ›</button></header>${next.length?next.map(t=>overviewTask(t,courses,today)).join(''):'<p class="empty-line">还没有待办。</p>'}</section>
-    <section><header class="section-top"><h3>课程空间</h3></header><div class="advisor-courses">${activeCourses.slice(0,6).map(c=>{const people=teachers.filter(t=>t.courseId===c.id&&t.role!=='group').length;const detail=[people?people+' 位老师':'',courseFileCount(c).toLocaleString('zh-CN')+' 份资料'].filter(Boolean).join(' · ');return `<button class="ui-row advisor-course" data-advisor-course="${esc(c.id)}" title="与${esc(c.name)}的课程老师对话" aria-label="与${esc(c.name)}的课程老师对话">${courseAvatar(c)}<span><strong>${esc(c.name)}</strong><small>${esc(detail)}</small></span><span aria-hidden="true">›</span></button>`;}).join('')||'<p class="empty-line">还没有在学课程。</p>'}</div>${activeCourses.length>6?'<button class="ui-control ui-control--quiet link-control browse-courses" data-browse-courses>查看全部 '+activeCourses.length+' 门在学课程 ›</button>':''}</section></div>`;
+    ${next.length?`<section class="overview-agenda"><header class="section-top"><h3>接下来的安排</h3><button id="advisor-edit-plan" class="ui-control ui-control--quiet link-control">查看学习安排 ›</button></header>${next.map(t=>overviewTask(t,courses,today)).join('')}</section>`:''}
+    <section><header class="section-top"><h3>课程空间</h3></header><div class="advisor-courses">${activeCourses.slice(0,6).map(c=>{const people=teachers.filter(t=>t.courseId===c.id&&t.role!=='group').length;const detail=[people?people+' 位老师':'',courseFileCount(c).toLocaleString('zh-CN')+' 份资料'].filter(Boolean).join(' · ');return `<button class="ui-row advisor-course" data-advisor-course="${esc(c.id)}" title="打开${esc(c.name)}的课堂空间" aria-label="打开${esc(c.name)}的课堂空间">${courseAvatar(c)}<span><strong>${esc(c.name)}</strong><small>${esc(detail)}</small></span><span aria-hidden="true">›</span></button>`;}).join('')||starter}</div>${activeCourses.length>6?'<button class="ui-control ui-control--quiet link-control browse-courses" data-browse-courses>查看全部 '+activeCourses.length+' 门在学课程 ›</button>':''}</section></div>`;
 }
 const planViews = new Map();
 
