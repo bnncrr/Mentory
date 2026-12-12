@@ -218,7 +218,10 @@ body { background: var(--canvas); }
   transition: opacity .12s ease;
 }
 .composer-wrap:focus-within #composer-hint { opacity: 1; }
-#composer-hint .composer-context {
+#composer-hint[data-board-attached] { display: flex; opacity: 1; }
+#composer-hint[data-board-attached] .composer-context { display: block; max-width: none; white-space: normal; }
+#composer-hint[data-board-attached] > span:last-child { display: none; }
+#composer-hint:not([data-board-attached]) .composer-context {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -78,7 +78,12 @@ test('普通私教从本课资料引用原页，无需黑板快照也进入原�
     assert.equal(sent.payload.submission,undefined);
   }
 
+  await page.goto(base+'/#chat/advisor');
+  await page.locator('#message-input').fill('我已经写了一段');
+  await page.locator('[data-prompt]').first().click();
+  assert.equal(await page.locator('#message-input').inputValue(),'我已经写了一段');
   await page.goto(base+'/#chat/'+teacher.id);
+  await page.waitForFunction(()=>document.querySelector('#composer-context').textContent.includes('本条不附板书'));
   await page.locator('#open-reader').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('练习');
   await page.locator('[data-reader-open="'+material.id+'"]').first().click();
@@ -130,8 +135,11 @@ test('普通私教从本课资料引用原页，无需黑板快照也进入原�
   await page.mouse.move(board.x+135,board.y+110,{steps:5});
   await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('#board-saved')?.textContent==='已保存');
+  await page.reload();
+  await page.locator('#composer-context').getByText('随消息附上当前板书').waitFor();
   const marked = await send('请看我刚才画的线。');
   assert.equal(marked.status,500);
+  await page.waitForFunction(()=>!document.querySelector('#composer-hint').hasAttribute('data-board-attached'));
   assert.equal(marked.body.code,'CAPTURE_FAILED');
   const markedRun = app.store.getRun(marked.body.runId);
   assert.equal(markedRun.status,'error');

@@ -915,7 +915,7 @@ function conversationSurface() {
  transcript={teacher:ui.teacherId,history,welcome,setup,stream,card,error,rows:new Map(),streamText:'',streamId:null};
  return transcript;
 }
-function messageVersion(message, canRead, materialLinks) {
+function messageVersion(message, canRead, linksVersion) {
  const {submission,snapshot,attachments,references,calculations,...rest}=message;
  const board=submission||snapshot;
  // The transcript links to a saved board, whose full drawing can span several pages.
@@ -923,7 +923,7 @@ function messageVersion(message, canRead, materialLinks) {
  const citations=list(references).map(r=>[r.materialId,r.courseId,r.name,r.url,r.scope,r.page,r.offset,r.quote,r.quoteStart,r.region,r.comment,canRead(r.materialId,r.courseId,r.courseId==='advisor'?r.url:undefined)]);
  return JSON.stringify([rest,fileLinks,citations,board&&[typeof board==='string'?board:board.url,board.imageUrl,board.screenshotUrl,savedBoardCaption(board,message.createdAt)],teacherName(),courseName(),
    message.question && message.question.id===ui.detail?.pendingQuestion?.id,message.secretRequests?.map(currentSecret),
-   message.role==='assistant'?messageVideoJobs(message.id):null,currentCourse()?.archived,materialLinks]);
+   message.role==='assistant'?messageVideoJobs(message.id):null,currentCourse()?.archived,linksVersion]);
 }
 function updateHistory(surface,messages) {
  const stale=surface.rows,rows=new Map();
@@ -943,7 +943,12 @@ function updateHistory(surface,messages) {
      if(target)return target+suffix;
    }catch{}
  };
- const linksVersion=JSON.stringify([...materialLinks]);
+ const signature=JSON.stringify([...materialLinks]);
+ if(surface.linksSignature!==signature){
+   surface.linksSignature=signature;
+   surface.linksVersion=(surface.linksVersion||0)+1;
+ }
+ const linksVersion=surface.linksVersion;
  const archives=new Set([...list(course?.collections),...list(course?.collectionHistory)].map(collection=>collection.id));
  const canRead=(id,courseId,url)=>{
    if(!id||!course||(courseId&&courseId!==course.id))return false;
@@ -1176,10 +1181,17 @@ function renderRun(){
  renderQuestionReceipt();
  renderStage();
 }
+function shouldAttachBoard(references){
+ return hasBoard() && !ui.video && (hasBoardEdit(ui.teacherId,ui.renderer?.board?.version) || Boolean(references));
+}
 function updateComposerContext(model) {
  if(showcase)return;
  const supportsImages=model?.supportsImages ?? composerModel?.selectedModel()?.supportsImages ?? state.getSnapshot().config?.supportsImages;
- $('#composer-context').textContent=pendingUploads.has(draftContact())?'正在上传附件…':isGroup()?'@ 点名群内老师':isHead()?'目标、安排或新的课程资料':supportsImages===false?'文字模型将读取板书文字与教具参数':'随消息附上当前板书';
+ const attach=shouldAttachBoard(ui.boardReferences?.length);
+ const hint=$('#composer-context');
+ hint.parentElement.toggleAttribute('data-board-attached',attach);
+ hint.textContent=pendingUploads.has(draftContact())?'正在上传附件…':isGroup()?'@ 点名群内老师':isHead()?'目标、安排或新的课程资料':
+   (attach?'随消息附上当前板书':'本条不附板书')+(supportsImages===false?' · 附板时文字模型将读取板书文字与教具参数':'');
 }
 function boardContent(value){const {version,updatedAt,...content}=value||{};return JSON.stringify(content);}
 function renderBoard(force=false){
@@ -1320,9 +1332,8 @@ function fitBoard(){
  if(!width)return;
  const compact=width<500;
  const fitScale=Math.min(1,(width-2)/(renderer.page.width||1000));
- // Fit the whole interactive card at first. Its full-width view opens without
- // board scaling and keeps the same iframe and current parameters.
- const scale=ui.zoom||(!ui.fitWidth&&compact&&!renderer.frames.size?Math.max(.62,fitScale):fitScale);
+ // Keep text readable across the breakpoint. Cards can expand independently.
+ const scale=ui.zoom||(ui.fitWidth?fitScale:Math.max(.62,fitScale));
  panel.toggleAttribute('data-compact-board',compact);
  ui.scale=scale;
  renderer.setScale(scale);
@@ -1337,6 +1348,25 @@ let activeBoardDraft, boardDraftRead=0;
 const pendingGestureCopies = new Map();
 // Autosaving a student edit does not consume its place in the next message.
 const boardEditsToSend = new Set();
+const boardEditKey=id=>workspaceKey('pending-board.'+id);
+function hasBoardEdit(id,version){
+ if(boardEditsToSend.has(id))return true;
+ try{return version!=null && localStorage.getItem(boardEditKey(id))===String(version);}catch{return false;}
+}
+function saveBoardEdit(id,version){
+ try{
+   localStorage.setItem(boardEditKey(id),String(version));
+   boardEditsToSend.delete(id);
+ }catch{boardEditsToSend.add(id);}
+}
+function acknowledgeBoardEdit(id,submission){
+ if(!submission)return;
+ boardEditsToSend.delete(id);
+ try{
+   const key=boardEditKey(id);
+   if(localStorage.getItem(key)===String(submission.board.version))localStorage.removeItem(key);
+ }catch{}
+}
 function boardSaveStatus(label, warning=false) {
  const el=$('#board-saved');
  el.textContent=label;
@@ -1422,6 +1452,7 @@ function markBoardDirty({student=true,acceptedGesture=false}={}) {
  if(showcase||(locked()&&!acceptedGesture)||!hasBoard()||ui.renderer?.teacherId!==ui.teacherId)return;
  if(student){
    boardEditsToSend.add(ui.teacherId);
+   updateComposerContext();
    forgetDelivery(draftContact());
  }
  updateHistoryButtons();
@@ -1483,6 +1514,7 @@ async function flushBoard() {
  ui.saveQueue=(async()=>{
    try {
      const saved=await postBoard(renderer.teacherId,record.board,record.baseVersion);
+     if(hasBoardEdit(renderer.teacherId,record.baseVersion))saveBoardEdit(renderer.teacherId,saved.version);
      renderer.savedBoard=saved;
      renderer.board.version=saved.version;
      renderer.board.updatedAt=saved.updatedAt;
@@ -1783,7 +1815,7 @@ async function applyBoardDraft(teacherId, record, mode) {
      await removeBoardDraft(record.key,record.revision);
    }catch{}
    if(teacherId!==ui.teacherId)return;
-   boardEditsToSend.add(teacherId);
+   saveBoardEdit(teacherId,saved.version);
    forgetDelivery(draftContact(teacherId));
    if(copiedPage)ui.viewPageId=copiedPage;
    if(ui.detail.board.version<=saved.version)ui.detail.board=saved;
@@ -1906,6 +1938,7 @@ async function discussWithAdvisor(setReference) {
   $('#message-input').focus({preventScroll:true});
 }
 function renderAttachments(){
+  updateComposerContext();
   const inAdvisor=ui.teacherId===headTeacher()?.id;
   const scope=(ui.contextRefs||[]).map((ref,i)=>{
     const live=ref.type==='course'?courses().find(c=>c.id===ref.id):contacts().find(t=>t.id===ref.id);
@@ -2016,7 +2049,7 @@ async function sendMessage(event, cardAnswer){
      ({pageId,blockId,sourceHash,formula,passage})=>({pageId,blockId,sourceHash,...(formula?{formula}:{}),...(passage?{passage}:{})}))));
    if(!cardAnswer&&isHead()&&planDiscussion)draft.planItemId=planDiscussion.id;
    if(oldCourse)draft.courseContextId=oldCourse;
-   const capture=()=>!ui.video && (boardEditsToSend.has(teacherId)||draft.boardReferences?.length||draft.boardReference)
+   const capture=()=>shouldAttachBoard(draft.boardReferences?.length||draft.boardReference)
      ? captureSubmission() : undefined;
    body=cardAnswer?{...draft,...cardAnswer,submission:await capture()}:await pendingDelivery(draftContact(teacherId));
    const previous=intent?.previousDraft;
@@ -2034,14 +2067,14 @@ async function sendMessage(event, cardAnswer){
    const notification=$('#toast');
    if(notification.textContent===waitingForReceipt)notification.hidden=true;
    retainReceipt(response.runId,'已发送');
-   if(body.submission)boardEditsToSend.delete(teacherId);
+   acknowledgeBoardEdit(teacherId,body.submission);
    if(!cardAnswer)acknowledgeDraft(teacherId);
    if(response.runId)ui.detail.run={id:response.runId,status:'running',teacherId};
    ui.streamRun=response.runId;await pullTeacher();
  }catch(err){
    if(err.runId){
      retainReceipt(err.runId,'已保存');
-     if(body?.submission)boardEditsToSend.delete(teacherId);
+     acknowledgeBoardEdit(teacherId,body?.submission);
      if(!cardAnswer)acknowledgeDraft(teacherId);
      const message=cardAnswer?'回答':'提问';
      toast(err.code==='CAPTURE_FAILED'?message+'已保存。点击「继续这次辅导」重新获取板书。':message+'已保存，可以在对话里继续这次辅导。',true);
@@ -3144,7 +3177,7 @@ installCodeCopy();
  });
  $('#attachment-tray').onclick=e=>{
  const removeBoard=e.target.closest('[data-remove-board-reference]');if(removeBoard){if(!ui.sending){setBoardReferences(ui.boardReferences.filter((_,index)=>index!==Number(removeBoard.dataset.removeBoardReference)));$('#message-input').focus({preventScroll:true});}return;}const drop=e.target.closest('[data-drop-context]');if(drop){dropReference(Number(drop.dataset.dropContext));return;}if(e.target.closest('[data-remove-plan-reference]')){setPlanDiscussion(null);return;}const preview=e.target.closest('[data-draft-ref]');if(preview){const r=tutorReader.refs()[Number(preview.dataset.draftRef)];if(r)tutorReader.open(r.materialId,r);return;}const ref=e.target.closest('[data-remove-ref]');if(ref)tutorReader.remove(Number(ref.dataset.removeRef));const image=e.target.closest('[data-put-image]');if(image)putAttachmentOnBoard(image.dataset.putImage);const b=e.target.closest('[data-remove-attachment]');if(b){ui.attachments=ui.attachments.filter(a=>(a.id||a.url)!==b.dataset.removeAttachment);writeExtras('attach-draft',ui.teacherId,ui.attachments);renderAttachments();}};
- $('#messages').onclick=e=>{const courseLink=e.target.closest('[data-course-link]');if(courseLink){selectTeacher(courseLink.dataset.courseLink,{messageId:courseLink.dataset.courseMessage}).catch(handleError);return;}if(e.target.closest('[data-first-connection]')){preferencesForm({settings:true,tab:'connection'});return;}const image=e.target.closest('[data-put-image]');if(image)putAttachmentOnBoard(image.dataset.putImage);const prompt=e.target.closest('[data-prompt]');if(prompt){if(prompt.dataset.prompt==='添加一门正在学的课'){addCourse();return;}$('#message-input').value=prompt.dataset.prompt;$('#message-input').focus();saveDraft();}const snap=e.target.closest('[data-snapshot]');if(snap)showSnapshot(snap.dataset.snapshot,snap.dataset.message,ui.teacherId);const retry=e.target.closest('[data-retry]');if(retry)retryRun(retry.dataset.retry);};$('#run-status').onclick=e=>{if(e.target.closest('#cancel-run'))cancelRun();};$$('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$$('[data-color]').forEach(b=>b.onclick=()=>{ui.color=b.dataset.color;$$('[data-color]').forEach(c=>c.classList.toggle('selected',c===b));setTool('pen');});$('#undo-ink').onclick=()=>undoInk();$('#redo-ink').onclick=()=>undoInk(true);$('#clear-ink').onclick=()=>{if(locked())return;completeBoardGesture({interrupted:true});rememberUndo();ui.renderer.page.ink=[];ui.renderer.page.notes=[];ui.renderer.renderInk();markBoardDirty();};$('#new-page').onclick=newPage;$('#board-page-select').onchange=async e=>{
+ $('#messages').onclick=e=>{const courseLink=e.target.closest('[data-course-link]');if(courseLink){selectTeacher(courseLink.dataset.courseLink,{messageId:courseLink.dataset.courseMessage}).catch(handleError);return;}if(e.target.closest('[data-first-connection]')){preferencesForm({settings:true,tab:'connection'});return;}const image=e.target.closest('[data-put-image]');if(image)putAttachmentOnBoard(image.dataset.putImage);const prompt=e.target.closest('[data-prompt]');if(prompt){if(prompt.dataset.prompt==='添加一门正在学的课'){addCourse();return;}const input=$('#message-input');if(!input.value){input.value=prompt.dataset.prompt;saveDraft();}input.focus();}const snap=e.target.closest('[data-snapshot]');if(snap)showSnapshot(snap.dataset.snapshot,snap.dataset.message,ui.teacherId);const retry=e.target.closest('[data-retry]');if(retry)retryRun(retry.dataset.retry);};$('#run-status').onclick=e=>{if(e.target.closest('#cancel-run'))cancelRun();};$$('[data-tool]').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));$$('[data-color]').forEach(b=>b.onclick=()=>{ui.color=b.dataset.color;$$('[data-color]').forEach(c=>c.classList.toggle('selected',c===b));setTool('pen');});$('#undo-ink').onclick=()=>undoInk();$('#redo-ink').onclick=()=>undoInk(true);$('#clear-ink').onclick=()=>{if(locked())return;completeBoardGesture({interrupted:true});rememberUndo();ui.renderer.page.ink=[];ui.renderer.page.notes=[];ui.renderer.renderInk();markBoardDirty();};$('#new-page').onclick=newPage;$('#board-page-select').onchange=async e=>{
    const option=e.target.selectedOptions[0], pageId=option.value;
    clearBoardAddress();
    if(option.hasAttribute('data-jump-block')){renderPages();await locateWidget(pageId);}
