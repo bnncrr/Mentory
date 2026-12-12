@@ -376,3 +376,20 @@
   grid-template-rows:auto minmax(0,1fr) auto;
 }
 .video-state-actions { display:flex; flex-wrap:wrap; gap:var(--space-8); margin-top:var(--space-12); }
+
+@media (min-width:1200px) and (pointer:fine) {
+  /* The outer content view already supplies the page inset. */
+  .content-view:has(> .course-home) { padding-top:24px; }
+  .course-home:has(.course-home-actions) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    gap:24px; align-items:center;
+    .course-hub-head { padding:0; border:0; overflow-wrap:anywhere; }
+    .course-home-actions { margin:0; }
+    .course-hub-grid { grid-column:1/-1; }
+  }
+  .course-hub-main .course-video-grid { padding-top:8px; }
+  .course-video-head { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; }
+  .course-video-head .course-video-count { margin-left:auto; }
+  .course-video-head :is(.course-video-kicker,.course-video-count) { font-size:var(--text-sm); line-height:20px; }
+  .video-stage-bar { align-items:center; }
+}

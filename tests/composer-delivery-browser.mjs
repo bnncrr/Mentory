@@ -95,7 +95,8 @@ try {
   await page.mouse.up();
   const drawn = await reconnect('改成检查公式');
   assert.notEqual(drawn.requestId,changed.requestId);
-  assert.notDeepEqual(drawn.submission.board,changed.submission.board);
+  assert.equal(changed.submission,undefined,'纯文字重发不附板书');
+  assert.equal(drawn.submission.board.pages[0].ink.length,1,'新增笔迹后必须随本条重发');
   const parameter=page.frameLocator('iframe.widget-frame').first().locator('input[type=range]').first();
   await parameter.focus();
   await parameter.press('ArrowRight');

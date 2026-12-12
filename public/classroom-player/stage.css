@@ -139,3 +139,11 @@ body[data-showcase] :is(.mentory-ask-button,[aria-label="中途插话"],[aria-la
 #showcase-discussion button { padding:.45rem .75rem; border:1px solid currentColor; border-radius:.4rem; }
 #showcase-discussion article { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border,#dce2ea); }
 #showcase-discussion p { white-space:pre-wrap; overflow-wrap:anywhere; margin:.35rem 0 .8rem; }
+
+/* Keep both discussion actions inside the native dock at its default height. */
+@container (min-width:561px) {
+  .mentory-dock-participants { width:222px; padding-block:2px; }
+  .mentory-dock-participants > :has(+ .mentory-dock-actions) { margin-block:2px; }
+  .mentory-dock-actions { gap:8px; }
+  .mentory-dock-buttons { flex-direction:row; align-items:center; }
+}

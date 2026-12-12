@@ -12,7 +12,7 @@ let browser;
 const errors=[];
 try {
  const url=await app.listen(), {teacher,course}=await app.store.createCourse({name:'微观经济学',description:'从消费者选择开始'});
- await app.store.updatePlan({items:[{date:'2026-11-21',task:'读完消费者选择',course:'微观经济学'}]});
+ await app.store.updatePlan({items:[{scheduledDate:'2026-11-21',title:'读完消费者选择',courseId:course.id}]});
  const message=await app.store.addMessage('advisor',{role:'user',text:'这周先学消费者选择。'});
  await app.store.saveRun({id:'historical-without-usage',teacherId:'advisor',userMessageId:message.id,assistantMessageId:'overview-reply',status:'complete'});
  await app.store.addMessage('advisor',{id:'overview-reply',role:'assistant',text:'这周从消费者选择开始。',runId:'historical-without-usage',status:'complete'});

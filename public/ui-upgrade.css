@@ -227,7 +227,7 @@ body { background: var(--canvas); }
 /* Course home: a folio page with a clear current object, not a blank admin panel. */
 .course-home {
   max-width: 1120px;
-  padding: var(--space-32) var(--space-32) var(--space-48);
+  padding: 0 var(--space-32) var(--space-48);
 }
 .course-hub-head { padding-bottom: var(--space-16); border-bottom-color: var(--border-subtle); }
 .course-home h1 { font: var(--font-semibold) var(--text-lg)/32px var(--display-font); letter-spacing: -.025em; }
@@ -310,3 +310,32 @@ body { background: var(--canvas); }
 }
 .course-scroll-frame:has(#active-tutors:empty) .course-space-empty { color: var(--nav-secondary); }
 [data-control-region="plan-empty"] p { text-wrap: pretty; }
+
+/* Keep the same rail, chat measure and header baseline across desktop views. */
+@media (min-width:1200px) and (pointer:fine) {
+  :root { --sidebar-width:212px; }
+  .topbar { height:64px; padding-inline:20px; }
+  .sidebar .brand { padding-block:0; }
+  .sidebar .brand-logo { height:38px; }
+  .sidebar .sidebar-mast { margin-bottom:30px; }
+  .sidebar .teacher-button { min-height:46px; }
+  .sidebar .teacher-list .sidebar-section-label { margin:21px 2px 7px; }
+  .sidebar .course-scroll-frame { border-radius:var(--radius-panel); }
+  .sidebar .space-toggle { gap:6px; }
+  .sidebar .space-toggle .space-name { font-size:13px; }
+
+  .topbar:has(#course-modes:not([hidden])) #header-title { flex-basis:calc(var(--chat-width,48%) - 31px); }
+  #course-modes { gap:15px; }
+  .topbar :is(#course-modes,#advisor-modes) .ui-tab { height:44px; font-size:14px; border-radius:var(--radius-control); }
+  .topbar :is(#course-modes,#advisor-modes) .ui-tab[aria-pressed=true] { background-size:92% 3px; }
+  .messages { padding-inline:20px; }
+  .message { margin-bottom:20px; }
+  .message .message-content { font-size:15px; line-height:1.8; }
+  .message.user .message-content { max-width:93%; padding:10px 14px; }
+  .message .message-top { margin-bottom:6px; }
+  #pane-divider span { width:3px; left:-1px; height:32px; background:var(--border-strong); }
+  .composer-wrap { --composer-gutter:16px; padding-bottom:0; }
+  .composer { padding:10px; border-radius:16px; }
+  .composer textarea { padding-inline:5px; font-size:15px; }
+  .composer-tools { margin-top:6px; }
+}

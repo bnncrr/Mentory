@@ -1,3 +1,4 @@
+import {drawBoardStroke} from './fixtures/board-stroke.mjs';
 import assert from 'node:assert/strict';
 import {mkdtemp, mkdir, readFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -20,7 +21,7 @@ try {
   const sheet = board.pages[0];
   sheet.title = '三角形的平移';
   sheet.blocks = [
-    {id:'observations',type:'markdown',markdown:Array.from({length:30},(_,i)=>'第 '+(i+1)+' 次观察：逐一比较对应边。').join('\n\n')},
+    {id:'observations',type:'markdown',markdown:Array.from({length:80},(_,i)=>'第 '+(i+1)+' 次观察：逐一比较对应边。').join('\n\n')},
     {id:'explore',type:'widget',widget:{kind:'steps',title:'观察对应顶点',steps:['记录点 A','平移三角形，记录点 A′']}}
   ];
   await app.store.saveBoard(teacher.id,board);
@@ -37,6 +38,15 @@ try {
   await ready();
   const width = async ()=>(await chat.boundingBox()).width;
   const initial = await width();
+  const bounds = async selector => page.locator(selector).boundingBox();
+  const header = await bounds('.board-pagebar'), expand = await bounds('#board-expand');
+  const tools = await bounds('.board-toolbar'), composer = await bounds('#composer');
+  const view = await viewport.boundingBox();
+  assert.equal(header.height,52);
+  assert.ok(expand.y>=header.y && expand.y+expand.height<=header.y+header.height);
+  assert.ok(Math.abs(header.y+header.height-view.y)<1);
+  assert.ok(Math.abs(view.y+view.height-tools.y)<1 && Math.abs(view.width-tools.width)<1);
+  assert.ok(Math.abs(composer.y+composer.height-tools.y-tools.height)<1);
   for(const swatch of await page.locator('#pen-colors button').all()){
     await swatch.click();
     const {dot,ring}=await swatch.evaluate(node=>{
@@ -92,6 +102,7 @@ try {
     return block.top<view.bottom && block.bottom>view.top;
   }));
   assert.deepEqual(boardWrites,[]);
+  await drawBoardStroke(page);
   const screenshot = PNG.sync.read(await viewport.screenshot({path:path.join(dir,'mobile-visible.png'),animations:'disabled'}));
   const scroll = await viewport.evaluate(el=>el.scrollTop);
   await page.locator('#mobile-chat').click();

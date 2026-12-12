@@ -317,9 +317,12 @@ try {
   await page.getByRole('button',{name:'课堂讲义.txt',exact:true}).click();
   await preview.getByText('课堂讨论',{exact:true}).waitFor();
   await page.getByRole('button',{name:'返回目录'}).click();
-  await page.getByRole('button',{name:'将 课堂讲义.txt 归入课程'}).click();
+  await page.getByRole('button',{name:'管理 课堂讲义.txt',exact:true}).click();
+  await page.locator('[data-assign-managed]').click();
+  await page.getByLabel('所属课程').selectOption(course.id);
   await page.getByRole('dialog').getByRole('button',{name:'归入课程'}).click();
-  await page.locator('[data-pending-files]').waitFor({state:'detached'});
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  await page.locator('[data-lib-preview="'+pending.id+'"]').waitFor({state:'detached'});
   assert.ok(app.store.getCourse(course.id).materials.some(file=>file.id===pending.id));
   await selectLocation(page,course.id);
   await page.getByRole('heading',{name:'微观经济学'}).waitFor();

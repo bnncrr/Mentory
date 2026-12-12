@@ -459,3 +459,33 @@
   #board-panel .board-zoom-tools { order:1; margin-inline-start:auto; }
   #board-panel .board-toolbar > :is(.pen-colors,#undo-ink,#redo-ink,#clear-ink) { order:2; }
 }
+
+/* Advisor tabs and the chat switch occupy one row, retaining their original
+   navigation landmarks and focus order. Match the course header on phones. */
+@media (max-width:760px) {
+  #main:has(> #mobile-panes:not([hidden]) #mobile-chat:not([hidden])):has(#advisor-modes:not([hidden])) {
+    .topbar {
+      display:grid; grid-template-columns:auto minmax(0,1fr);
+      grid-template-rows:48px 44px; gap:0 8px; height:93px;
+    }
+    .header-actions { grid-column:1/-1; width:72%; }
+    #advisor-modes { flex:1; gap:0; }
+    #advisor-modes .ui-tab { flex:1; min-width:0; padding:0; }
+    #mobile-panes {
+      z-index:26; align-self:start; width:calc(28% - 12px); height:44px;
+      margin:-45px 0 1px 12px; padding:0; background:transparent; border:0;
+    }
+    #mobile-chat { flex:1; min-width:0; padding:0; }
+    :is(#mobile-chat,#advisor-modes .ui-tab) {
+      height:44px; font-size:14px; border-radius:var(--radius-control);
+    }
+    #mobile-chat::after { content:none; }
+    #mobile-chat[aria-pressed=true] {
+      background:var(--brand-gradient) center bottom / 80% 3px no-repeat;
+      color:var(--accent-hover);
+    }
+    &:has(#mobile-chat[aria-pressed=true]) #advisor-modes .ui-tab {
+      background:transparent; font-weight:var(--font-medium); color:var(--text-secondary);
+    }
+  }
+}

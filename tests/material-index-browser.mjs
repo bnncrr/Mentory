@@ -33,17 +33,20 @@ try{
   const post=(endpoint,data)=>page.request.post(url+endpoint,{data});
   const upload=(name,text)=>post('/api/upload',{courseId:course.id,name,data:Buffer.from(text).toString('base64')});
   const action=details=>post(route,details);
-  const browse=async dir=>(await page.request.get(url+route+'?'+new URLSearchParams({path:dir}))).json();
+  const browse=async (dir,query='')=>(await page.request.get(url+route+'?'+new URLSearchParams({path:dir,query}))).json();
   await archiveCollection(app.store,{directory:source,courseId:course.id});
   await page.reload();
   await page.getByRole('heading',{name:/声音田野方法/}).first().waitFor();
   const getFolder=name=>page.locator('.lib-directory').filter({has:page.getByText(name,{exact:true})});
   await getFolder('声音田野').click();await getFolder('拾音').click();await getFolder('清晨').click();
-  const record=app.store.getCourse(course.id).materials.find(f=>f.name==='溪边记录.txt');assert.equal(record.locations.length,2);
+  const copies=app.store.getCourse(course.id).materials.filter(f=>f.name==='溪边记录.txt');
+  assert.deepEqual(copies.map(f=>f.locations[0].relative).sort(),['拾音/清晨/溪边记录.txt','访谈备份/溪边记录.txt']);
+  assert.equal(new Set(copies.map(f=>f.id)).size,2);
+  const record=copies.find(f=>f.locations[0].relative.startsWith('访谈备份/'));
   const search=page.getByRole('searchbox',{name:'搜索课程资料'});
   await search.fill('访谈备份/溪边记录');const manage=page.getByRole('button',{name:'管理 溪边记录.txt',exact:true});
   await manage.waitFor();assert.equal(await manage.count(),1);
-  assert.equal(await (await page.request.get(url+record.url)).text(),common);
+  for(const copy of copies)assert.equal(await (await page.request.get(url+copy.url)).text(),common);
   await page.getByRole('button',{name:'全部文件',exact:true}).click();
   await page.getByRole('button',{name:'新建文件夹'}).click();await page.getByLabel('文件夹名称').fill('待分析');
   await page.getByRole('button',{name:'创建文件夹'}).click();await page.locator('.lib-breadcrumb [aria-current]').filter({hasText:'待分析'}).waitFor();
@@ -51,7 +54,7 @@ try{
   await (await picker).setFiles({name:'课堂记录.txt',mimeType:'text/plain',buffer:Buffer.from('野外记录')});
   await page.getByRole('button',{name:'管理 课堂记录.txt'}).waitFor();
   const fresh=app.store.getCourse(course.id).materials.find(f=>f.name==='课堂记录.txt');assert.equal(fresh.indexSection,'待分析');
-  await search.fill('溪边记录');await manage.click();await page.getByRole('button',{name:'移动到文件夹'}).click();
+  await search.fill('访谈备份/溪边记录');await manage.click();await page.getByRole('button',{name:'移动到文件夹'}).click();
   await page.getByLabel('移到文件夹').selectOption('待分析');await page.getByRole('button',{name:'移动',exact:true}).click();
   await page.locator('#modal').waitFor({state:'hidden'});await manage.waitFor();assert.equal(app.store.getCourse(course.id).materials.find(f=>f.id===record.id).indexSection,'待分析');
   await page.getByRole('button',{name:'全部文件',exact:true}).click();
@@ -79,7 +82,8 @@ try{
   await page.getByRole('button',{name:'全部文件',exact:true}).click();
   await folderManage('声音田野').click();await page.getByLabel('文件夹名称').fill('课程资料包');await page.getByRole('button',{name:'保存更改'}).click();
   await getFolder('课程资料包').click();
-  const assetRow=(await browse('课程资料包/images')).files[0];assert.ok(assetRow.asset);
+  const [assetRow]=(await browse('课程资料包/images','东风.png')).files;
+  assert.ok(assetRow.asset);
   // Restoring a folder must be atomic if its path was reused during its time in the bin.
   assert.ok((await action({action:'trashFolder',path:'观察记录'})).ok());
   const removed=(await(await page.request.get(url+'/api/courses/'+course.id+'/library')).json()).trash[0];

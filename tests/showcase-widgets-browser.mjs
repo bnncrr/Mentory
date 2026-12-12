@@ -123,7 +123,8 @@ try{
     // Inspect the actual expanded classroom card instead of overriding iframe dimensions.
     for(const width of [320,390]){
       await page.setViewportSize({width,height:850});await page.locator('[data-reader-close]').click();
-      await widget.getByRole('button',{name:'展开教具'}).click();
+      const expand=page.locator('#board-widget-open');
+      await expand.click();
       await widget.getByRole('button',{name:'回到黑板'}).waitFor();
       assert.ok(await widget.evaluate(el=>el.matches(':popover-open')));
       const geometry=await frame.locator('body').evaluate(el=>({body:el.scrollWidth,width:el.clientWidth}));
@@ -133,7 +134,8 @@ try{
       if(width===390)await page.screenshot({path:path.join(dir,key+'-mobile.png')});
       if(key==='ode')await set(frame,'alpha',.08);
       await widget.getByRole('button',{name:'回到黑板'}).click();
-      await widget.getByRole('button',{name:'展开教具'}).waitFor();
+      await expand.waitFor();
+      assert.ok(await widget.evaluate(el=>!el.matches(':popover-open')));
       if(key==='ode'){
         near((await read(frame)).alpha,.08);
         await set(frame,'alpha',observed.alpha);

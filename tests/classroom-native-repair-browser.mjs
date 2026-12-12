@@ -64,6 +64,12 @@ try{
           if(width===1440){
             assert.equal(await page.locator('#workspace').getAttribute('data-video-only'),'');
             assert.equal(await page.locator('#chat-panel').isVisible(),false);
+            const clipped=await stage.locator('.mentory-dock-actions').evaluate(dock=>
+              [...dock.querySelectorAll('button,.mentory-dock-listener')].some(node=>{
+                const r=node.getBoundingClientRect();
+                return r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight;
+              }));
+            assert.equal(clipped,false,'课堂讨论控件应完整落在播放器内');
           }
           await checkToolbar(stage);
           const title=await stage.locator('.mentory-stage-header h1').boundingBox();

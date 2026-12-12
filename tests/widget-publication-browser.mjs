@@ -135,7 +135,8 @@ try {
   assert.match(bad.receipt.text,/教具预览失败|SyntaxError|Unexpected token/);
   assert.deepEqual(bad.before.widget,bad.after.widget);
   assert.deepEqual(bad.receipt.publicBoard,bad.after);
-  assert.deepEqual(bad.captured,bad.after);
+  assert.equal(bad.captured,undefined,'首次纯文字提问不附空白板书');
+  assert.deepEqual(bad.before,bad.after,'预览失败后版本与教具列表均保持不变');
   assert.equal(bad.visibleFrames,0);
 
   const labelled=working.replace('id="tickets" for=', 'id="tickets" aria-label="票数" data-readout="ticket-total" for=');

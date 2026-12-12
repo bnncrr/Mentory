@@ -1,3 +1,4 @@
+import {drawBoardStroke} from './fixtures/board-stroke.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -36,9 +37,11 @@ try {
   const post=(route,data)=>page.request.post(base+route,{data});
   const input={courseId:a.course.id,directory:source};
   const originalProgress=path.join(a.course.workDir,'PROGRESS.md');
-  await fs.writeFile(originalProgress,'[学习进度与记录](LEARNING.md)\n');
   const docs=async()=> (await (await page.request.get(base+'/api/courses/'+encodeURIComponent(a.course.id)+'/library')).json()).documents.map(f=>f.name);
   assert.ok(!(await docs()).includes('PROGRESS.md'));
+  // All student-created Markdown files in the course root belong to the catalog.
+  await fs.writeFile(originalProgress,'[学习进度与记录](LEARNING.md)\n');
+  assert.ok((await docs()).includes('PROGRESS.md'));
   await fs.appendFile(originalProgress,'\nStudent note kept here.');assert.ok((await docs()).includes('PROGRESS.md'));
   const first=await archiveCollection(store,input),repeat=await archiveCollection(store,input);
   assert.equal(first.documents,4);assert.equal(first.assets,1);assert.equal(repeat.duplicate,true);
@@ -99,6 +102,7 @@ try {
   await touch.close();
   await page.goto(base+'/#chat/'+a.teacher.id);await page.getByRole('heading',{name:a.teacher.name,exact:true}).waitFor();
   const message=page.getByLabel('给老师发消息');await message.fill('Draft from the blackboard');
+  await drawBoardStroke(page);
   const board=await page.locator('#board-host').innerText();
   await page.locator('#open-reader').click();
   await page.getByRole('searchbox',{name:'搜索本课资料'}).fill('Assignment');

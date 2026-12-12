@@ -131,3 +131,34 @@
 }
 .reader-space-documents button { color: var(--accent-ink); padding: var(--space-4) 0; text-align: left; }
 .reader-space-documents button:hover { text-decoration: underline; }
+
+/* An unopened directory shares its first line with the existing expand button.
+   Keep the file strip (and the measured reader offset) when any tab is open. */
+@media (min-width:1200px) and (pointer:fine) {
+  #workspace[data-layout^="split-"]:not(.group-reading) #board-panel.reading {
+    padding:20px;
+    .tutor-reader { padding:8px 20px 22px; }
+    &:has(.reader-file-row[hidden]):has(#board-saved[hidden]):has(.reader-directory-heading) {
+      .board-top-actions { position:relative; z-index:5; }
+      .tutor-reader { top:20px; padding-top:0; }
+      .reader-directory-heading { margin-right:44px; }
+    }
+    [data-catalog-status]:empty { display:none; }
+    .reader-annotation:has([data-reader-save][hidden]):has([data-reader-part][hidden]) {
+      display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:12px;
+      align-items:end;
+      :is(blockquote,details,[role=status]) { grid-column:1/-1; }
+      .reader-note-actions { margin:0; align-self:center; padding-top:20px; }
+    }
+    @container teaching (min-width:620px) {
+      .tutor-reader:has(.reader-document-heading) {
+        display:grid; grid-template-columns:minmax(0,1fr) fit-content(72%);
+        grid-template-rows:auto minmax(100px,1fr) auto;
+        .reader-document-heading { align-self:center; }
+        .reader-navigation { background:transparent; border-color:transparent; padding:0; }
+        .reader-sheet,.reader-annotation { grid-column:1/-1; }
+        .reader-annotation { max-height:30dvh; }
+      }
+    }
+  }
+}

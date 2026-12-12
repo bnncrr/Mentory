@@ -360,3 +360,70 @@ body {
 }
 
 .message-activity-time { margin:var(--space-4) 0; color:var(--ui-text-muted,#5d6478); font-size:var(--text-xs); line-height:18px; }
+
+/* Split desktop only. Open files keep their own row above the board controls.
+   The canvas and its scrolling viewport retain their original coordinate system. */
+@media (min-width:1200px) and (pointer:fine) {
+  #workspace[data-layout="split-board"]:not([data-compact-course]) > #board-panel:not(.reading,.video-classroom,.course-video-gallery,[hidden]) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-rows:auto auto auto minmax(0,1fr) auto;
+    padding:20px 20px 22px;
+
+    .board-topbar { display:contents; }
+    .reader-file-row { grid-area:1/1/2/-1; padding-bottom:8px; }
+    .board-pagebar, .board-top-actions {
+      align-self:stretch; min-height:52px; padding-block:6px; background:var(--paper);
+      border:1px solid var(--border-subtle); border-bottom:0;
+    }
+    .board-pagebar {
+      grid-area:2/1; min-width:0; border-radius:16px 0 0 0; border-right:0;
+      gap:6px; padding-inline:22px 10px;
+    }
+    .board-top-actions {
+      grid-area:2/2; border-radius:0 16px 0 0; border-left:0; padding-inline:0 10px; gap:6px;
+    }
+    .board-top-actions::before { content:""; height:17px; width:1px; background:var(--border-subtle); }
+    #board-expand .ui-glyph { width:17px; height:17px; }
+    #board-page-select { font:500 14px/24px var(--font-ui); color:var(--ink-primary); padding-inline:2px; }
+    #new-page { color:var(--accent); width:36px; height:36px; border-radius:10px; flex:none; }
+    #turn-label { font-size:13px; display:flex; align-items:center; gap:7px; }
+    #turn-label:not(.teacher-turn)::before { content:""; width:6px; height:6px; background:var(--accent-vivid); border-radius:50%; }
+    #board-drafts { grid-area:3/1/4/-1; }
+    #board-viewport { grid-area:4/1/5/-1; min-width:0; }
+
+    .board-toolbar {
+      grid-area:5/1/6/-1; border-radius:0 0 16px 16px; border-top:0;
+      width:100%; margin:0; background:var(--paper); padding:10px 16px;
+      box-shadow:0 8px 16px -10px rgb(57 69 146 / 10%);
+    }
+    .tool-group { gap:2px; }
+    .tool-divider { height:18px; margin:0 9px; background:var(--border-subtle); }
+    .board-tool .ui-glyph { width:18px; height:18px; }
+    .board-tool { border-radius:10px; }
+    .board-tool.active { background:var(--bg-tint); color:var(--accent); }
+    .pen-colors { gap:0; }
+    .board-zoom-tools { background:var(--bg-canvas); border-radius:11px; gap:0; }
+    #zoom-label { color:var(--text-secondary); font-weight:500; }
+
+    @container teaching (width < 688px) {
+      .board-toolbar { padding-inline:3px; gap:0; }
+      .tool-group { gap:0; }
+      .tool-divider { margin:0 2px; }
+      .board-pagebar { padding-inline:9px 4px; gap:3px; }
+    }
+    /* Wrap whole groups together while keeping every hit target intact. */
+    @container teaching (400px < width < 596px) {
+      .board-toolbar {
+        display:grid; grid-template-columns:repeat(3,var(--ui-control-height)) 1fr auto;
+        row-gap:6px; padding:6px 10px;
+      }
+      .board-toolbar :is(.tool-divider,.toolbar-spacer) { display:none; }
+      .tool-group { grid-column:1/5; }
+      .board-toolbar :is(.pen-colors,.board-zoom-tools) { grid-column:5; justify-self:end; }
+    }
+    @container teaching (width <= 400px) {
+      .board-toolbar { padding:4px; }
+    }
+  }
+}

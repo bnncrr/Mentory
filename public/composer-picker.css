@@ -254,3 +254,13 @@ button.course-citation { cursor:pointer; gap:var(--space-4); margin-inline-end:v
   #composer-model-efforts span { min-height:36px; }
 }
 .message-top .message-model { min-width:0; max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--text-xs); line-height:18px; font-weight:var(--font-regular); color:var(--text-secondary); }
+
+/* Leave room for a full model name when the video action shares this row. */
+@media (min-width:1200px) and (pointer:fine), (max-width:560px) {
+  @container composer-toolbar (min-width:338px) {
+    .composer-tools #composer-model-button { margin-inline-start:0; max-width:min(168px,100%); gap:3px; padding-inline:0; }
+    .composer-tools :is(#attach-button,#composer-access-button),
+    .composer-tools:has(#prepare-course-video:not([hidden])) #voice-button { margin-inline-end:0; }
+    .composer-tools .send-button { margin-inline-start:4px; }
+  }
+}

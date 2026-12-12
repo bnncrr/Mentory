@@ -212,3 +212,22 @@
   .cal-cell[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -2px; }
   .modal-tabs button[aria-pressed=true], .plan-switch button[aria-pressed=true], .lib-tab[aria-pressed=true] { outline: 1px solid ButtonText; outline-offset: -2px; }
 }
+
+@media (min-width:1200px) and (pointer:fine) {
+  .advisor-panel:has(.overview-wrap) { padding:20px; }
+  .plan-toolbar { padding-block:12px; }
+  .plan-filters { padding-top:10px; }
+  #modal[open]:has(.settings-tabs) { width:min(760px,calc(100vw - 30px)); }
+  #modal:has(.settings-tabs) .modal-body { padding:16px 20px; }
+  #modal .settings-tabs { padding:4px; }
+  #settings-form .connection-disclosure { margin:4px 0 12px; }
+  #settings-form .connection-disclosure p { font-size:var(--text-sm); line-height:22px; }
+  #settings-form .field { margin-block:10px; }
+  #settings-form .connection-vision + .field-hint { margin:0 0 8px calc(7rem + 16px); }
+}
+
+/* Keep the streak beside the activity count whenever both fit. */
+@container heatmap (300px <= width < 430px) {
+  .activity-stat { gap:6px; }
+  .activity-stat > span { width:auto; font-size:var(--text-xs); }
+}

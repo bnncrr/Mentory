@@ -51,7 +51,9 @@ try {
    assert.equal(oldPage.url(),deepLink);
    assert.deepEqual((await getAdvisor(oldUrl)).messages,[welcome]);
    assert.equal((await getAdvisor(oldUrl)).teacher.onboarding,undefined);
-   await oldPage.getByRole('heading',{name:'开始安排学习',exact:true}).waitFor();
+   // An existing transcript displays its original welcome, not a second empty-state prompt.
+   assert.equal((await record.locator('p').first().textContent()).trim(),welcome.text);
+   assert.equal(await oldPage.getByRole('heading',{name:'开始安排学习',exact:true}).count(),0);
    const firstPost=oldPage.waitForResponse(response=>response.url()===oldUrl+'/api/messages' && response.request().method()==='POST');
    await oldPage.getByLabel('给老师发消息').fill('我想先独立做第一步。');
    await oldPage.getByRole('button',{name:'发送消息'}).click();
@@ -70,7 +72,7 @@ try {
    await oldPage.close();
    await legacy.close();
  }
- passed('独立旧空间的欢迎消息深链接与首次引导同时可用');
+ passed('独立旧空间的欢迎消息保留原文和深链接，首发后不重复引导');
  await page.locator('#add-course').click(); await page.getByRole('button',{name:'手动创建课程',exact:true}).click();
  await page.getByLabel('课程名称').fill('概率统计');await page.getByRole('button',{name:'创建课程与私教'}).click();
  await page.locator('#header-title .classroom-course').getByText('概率统计',{exact:true}).waitFor();

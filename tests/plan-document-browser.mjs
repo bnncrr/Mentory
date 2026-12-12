@@ -12,12 +12,17 @@ const app=await createApp({port:0,dataDir:path.join(dir,'data'),mock:true});
 let browser;
 try {
   const url=await app.listen(), {course}=await app.store.createCourse({name:'概率统计'});
-  await app.store.updatePlan({nearTerm:'本周用简单的例子理解条件概率。',availableTime:'周二、周四各 45 分钟',items:[
+  const noteId='notes', timeId='availability';
+  await app.store.updatePlan({items:[
     {id:'review',title:'复习独立事件与条件概率',courseId:course.id,dueDate:'2026-11-23'},
     {id:'before',title:'整理课堂例题',parentId:'review',courseId:course.id},
+    {id:noteId,title:'本周用简单的例子理解条件概率。'},
+    {id:timeId,title:'周二、周四各 45 分钟'},
   ]});
-  const fromLegacy=field=>app.store.getPlan().items.find(row=>row.legacyPlanField===field);
-  const noteId=fromLegacy('notes').id, timeId=fromLegacy('availableTime').id;
+  const availabilityTitle=()=>app.store.getPlan().items.find(row=>row.id===timeId).title;
+  const updateNote=title=>page.request.post(url+'/api/plan',{data:{
+    items:app.store.getPlan().items.map(row=>row.id===noteId?{...row,title}:row),
+  }});
   browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1390,height:860}});
   const errors=[], writes=[];
@@ -45,21 +50,21 @@ try {
   assert.equal(writes[0].items.length,5);
   assert.equal(stored.items.at(-1).parentId,'review');
   assert.equal(stored.items[1].title,'画出两次抽球的树状图');
-  assert.equal(fromLegacy('availableTime').title,'周四晚 35 分钟');
+  assert.equal(availabilityTitle(),'周四晚 35 分钟');
   for(const field of ['notes','availableTime','reason'])assert(!Object.hasOwn(stored,field));
   assert.equal(await page.locator('.outline-title strong').innerText(),'条件概率');
   assert.deepEqual((await (await page.request.get(url+'/api/plan')).json()).items.at(-1),stored.items.at(-1));
   await assert.rejects(readFile(path.join(dir,'data','PLAN.md')),{code:'ENOENT'});
   // A lost response can be retried even after another writer has changed the plan.
-  await app.store.updatePlan({availableTime:'两段自由时间'});
+  await app.store.updatePlan({items:[{id:timeId,title:'可用时间：两段自由时间'}]},{mergeItems:true});
   const replay=await page.request.post(url+'/api/plan',{data:writes[0]});
   assert.equal(replay.status(),200);
-  assert.equal(fromLegacy('availableTime').title,'可用时间：两段自由时间');
+  assert.equal(availabilityTitle(),'可用时间：两段自由时间');
   await page.reload();
   await page.locator('#edit-plan').click();
   await notes.locator('> summary').click();
   await notes.locator('[name=title]').fill('为下一次讨论保留结论。');
-  await app.store.updatePlan({notes:'班主任刚补充的依据。',items:[{title:'预习随机变量'}]},{mergeItems:true});
+  await app.store.updatePlan({items:[{id:noteId,title:'班主任刚补充的依据。'},{title:'预习随机变量'}]},{mergeItems:true});
   await form.locator('[type=submit]').click();
   await form.locator('.plan-conflict').waitFor();
   assert.match(await form.locator('.plan-conflict').innerText(),/班主任刚补充的依据/);
@@ -99,7 +104,7 @@ try {
   const entry=page.getByRole('textbox',{name:'新安排'});
   await entry.fill('寒假找一份年报读应收账款附注');
   await entry.evaluate(el=>{el.testIdentity='writing';el.setSelectionRange(2,2);});
-  const update=await page.request.post(url+'/api/plan',{data:{notes:'班主任已补充阅读起点。'}});
+  const update=await updateNote('班主任已补充阅读起点。');
   assert.equal(update.status(),200);
   await page.getByText('班主任已补充阅读起点。',{exact:true}).waitFor();
   assert.deepEqual(await entry.evaluate(el=>[el===document.activeElement,el.testIdentity,el.selectionStart,el.value]),[true,'writing',2,'寒假找一份年报读应收账款附注']);
@@ -110,7 +115,7 @@ try {
   const added=page.locator('[data-outline-id="'+newItem.id+'"]');
   await added.locator('.outline-options summary').click();
   await added.getByRole('button',{name:'向上移一项'}).focus();
-  await page.request.post(url+'/api/plan',{data:{notes:'异地保持菜单位置。'}});
+  await updateNote('异地保持菜单位置。');
   await page.getByText('异地保持菜单位置。',{exact:true}).waitFor();
   assert.ok(await added.locator('.outline-options').evaluate(el=>el.open&&el.contains(document.activeElement)));
   await added.getByRole('button',{name:'向上移一项'}).click();

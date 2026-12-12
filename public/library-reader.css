@@ -80,3 +80,15 @@
 @media (forced-colors: active) {
   .lib-reader-tabs .current, .lib-reader-back:focus-visible { outline: 1px solid Highlight; }
 }
+
+/* Align the scope and open-document strips in a split library. */
+@media (min-width:1200px) and (pointer:fine) {
+  .lib-reader-catalog { padding-top:16px; }
+  .lib-reader-catalog .lib-heading { margin-block:16px; }
+  .has-documents .lib-reader-catalog { padding-top:6px; }
+  .has-documents .lib-courses { padding-bottom:6px; }
+  .has-documents .lib-tree-tools .lib-filter-field { width:min(17rem,65%); }
+  .lib-reader-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 12px; padding-top:12px; }
+  .lib-reader-heading > span { margin:0; }
+  .lib-reader-page > .lib-reader-tools { margin-top:4px; padding-bottom:4px; }
+}
