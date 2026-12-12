@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import fs from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {promisify} from 'node:util';
+import {createApp} from '../server/app.mjs';
+
+process.env.PLAYWRIGHT_BROWSERS_PATH=path.resolve('.tools/browsers');
+const {chromium}=createRequire(import.meta.url)('../.tools/node_modules/playwright');
+const root=await fs.mkdtemp(path.join(tmpdir(),'mentory-redacted-'));
+const dataDir=path.join(root,'input'),output=path.join(root,'static'),approval=path.join(root,'allowlist.json');
+const browser=await chromium.launch();
+try {
+  const page=await browser.newPage();
+  page.setDefaultTimeout(8000);
+  await page.setContent('<p>Original source</p>');
+  const pdf=await page.pdf();
+  const app=await createApp({port:0,dataDir,mock:true});
+  let course,teacher,file;
+  try {
+    ({course,teacher}=await app.store.createCourse({name:'展厅课程'}));
+    file=await app.store.uploadMaterial({courseId:course.id,name:'阅读样本.pdf',data:pdf.toString('base64')});
+  } finally {await app.close();}
+  await fs.writeFile(approval,JSON.stringify({version:1,assets:[],teachers:{advisor:[],[teacher.id]:[]},
+    courses:{[course.id]:{materials:[],videos:{}}}}));
+  await promisify(execFile)(process.execPath,['scripts/export-showcase.mjs','--input',dataDir,'--allowlist',approval,
+    '--output',output,'--redact-source-files']);
+  const manifest=JSON.parse(await fs.readFile(path.join(output,'showcase-data/index.json'),'utf8'));
+  assert.equal(manifest.redactSourceFiles,true);
+  assert.ok(!Object.keys(manifest.routes).some(route=>route.includes('page-image')));
+  assert.ok(!(await fs.readdir(output,{recursive:true})).some(name=>/\.pdf$/i.test(name)));
+  const unexpected=[];
+  await page.route('**/*',async route=>{
+    const request=route.request(),url=new URL(request.url());
+    const filename=path.resolve(output,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+    if(request.method()!=='GET'||url.origin!=='http://showcase.test'||!filename.startsWith(output+path.sep)||
+       /^\/(api|files|showcase-source)\//.test(url.pathname)){
+      unexpected.push(url.pathname);
+      return route.abort();
+    }
+    await route.fulfill({path:filename});
+  });
+  await page.goto('http://showcase.test/#chat/'+teacher.id);
+  await page.locator('#board-surface').waitFor();
+  for(const selector of ['#new-page','[data-tool=text]','[data-course-actions]','#send-button']){
+    assert.equal(await page.locator(selector+':visible').count(),0);
+  }
+  await page.locator('#open-reader').click();
+  await page.locator('[data-reader-open="'+file.id+'"]').click();
+  await page.locator('#showcase-copyright').getByText(/版权保护/).waitFor();
+  assert.equal(await page.locator('[data-reader-sheet],.reader-float:visible').count(),0);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-reader-close]').click();
+  await page.locator('#board-surface').waitFor();
+  assert.deepEqual(unexpected,[]);
+  console.log('静态脱敏展厅保留目录和版权提示，无原件、页图或写入请求。');
+} finally {
+  await browser.close();
+  await fs.rm(root,{recursive:true,force:true});
+}
