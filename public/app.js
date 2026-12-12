@@ -588,6 +588,7 @@ async function openWorkspaceAddress(){
  const settings=settingsHash();
  if(settingsPage){
    if(!settingsPage.canLeave()){
+     settingsPage.returning=false;
      history.pushState(settingsPage.entry,'',settingsPage.address);
      return;
    }
@@ -2851,9 +2852,10 @@ function showSettings(tab, returnToDraft=false) {
     settingsPage.show(id);
   };
   function back(){
-    if(!settingsPage?.canLeave())return;
-    if(history.state?.settingsEntry)history.back();
+    if(!settingsPage || settingsPage.returning)return;
+    if(history.state?.settingsEntry){settingsPage.returning=true;history.back();}
     else {
+      if(!settingsPage.canLeave())return;
       history.replaceState(null,'',source||location.pathname+location.search);
       settingsPage.leave();
     }
@@ -2876,6 +2878,7 @@ function showSettings(tab, returnToDraft=false) {
       host.hidden=hidden;
       host.scrollTop=contentTop;
       layers.forEach((node,i)=>node.inert=previous[i]);
+      if(ui.view==='chat')renderRun();
       scroll.scrollTop=top;
       (returnToDraft?$('#message-input'):focus)?.focus({preventScroll:true});
     }
@@ -3122,6 +3125,7 @@ function showSnapshot(imageUrl, messageId, teacherId=ui.teacherId) {
 function scheduleRefresh(){clearTimeout(ui.loadTimer);ui.loadTimer=setTimeout(async()=>{
  try{
    await pullState();
+   if(settingsPage&&['plan','files'].includes(ui.view))return;
    if(ui.view==='chat')await pullTeacher();
    else if(ui.view==='video'){renderHeader();renderStage();}
    else if(ui.view==='plan')showPlan();

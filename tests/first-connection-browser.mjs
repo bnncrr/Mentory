@@ -74,8 +74,9 @@ try {
   assert.equal(await page.locator('#agent-access-form select').inputValue(),'danger-full-access');
   assert.equal(await page.getByRole('option',{name:'本机用户权限'}).count(),1);
   await page.locator('#settings-page [data-return]').click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
   // Importing lessons with example messages must not override the model status.
-  await app.store.addMessage('advisor',{role:'user',text:'旧空间的一节示范课',source:{kind:'showcase-student'}});
+  await app.store.addMessage('advisor',{role:'assistant',text:'旧空间的一节示范课'});
   await page.reload();
   await page.locator('#messages').getByText('旧空间的一节示范课',{exact:true}).waitFor();
   assert.equal(await page.locator('#connection-label').textContent(),'待设置模型连接');
@@ -87,7 +88,7 @@ try {
   await page.getByRole('button',{name:'发送消息'}).click();
   await page.locator('#settings-form').waitFor();
   assert.equal(sends,0);
-  assert.equal(app.store.getMessages('advisor').filter(m=>m.role==='user'&&m.source?.kind!=='showcase-student').length,0);
+  assert.equal(app.store.getMessages('advisor').filter(m=>m.role==='user').length,0);
   const draftInput=page.getByLabel('给老师发消息');
   const send=page.getByRole('button',{name:'发送消息'});
   const form=page.locator('#settings-form');
@@ -111,6 +112,7 @@ try {
   await page.getByRole('button',{name:'本机工具',exact:true}).click();
   await page.reload();
   await page.locator('#settings-page [data-return]').click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
   await draftInput.waitFor();
   await assertDraft(draft,'课程讲义');
   assert.deepEqual(calls,[]);
@@ -152,6 +154,7 @@ try {
   assert.match(await list.textContent(),/模型列表已读取/);
   await page.screenshot({path:path.join(dir,'list-ok-inference-401.png'),animations:'disabled'});
   await page.locator('#settings-page [data-return]').click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
   const failedOriginal=app.store.getMessages('advisor').find(message=>message.text===draft);
   assert.equal(failedOriginal.attachments[0].name,'课程讲义.md');
 
@@ -164,6 +167,7 @@ try {
   await openSettings();
   await verify.getByText(/已通过实际辅导验证/).waitFor();
   await page.locator('#settings-page [data-return]').click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
 
   const reminder='TEST_SCHEDULE_CONSENT：本机样本复习提醒。';
   const scheduled=await api('/api/scheduled-tasks',{action:'create',teacherId:'advisor',title:'样本复习提醒',
@@ -181,6 +185,7 @@ try {
   assert.equal(switched.modelListRead,false);
   assert.equal(switched.connections.find(connection=>connection.baseUrl===endpoint('a')).inferenceStatus,'ready');
   await page.locator('#settings-page [data-return]').click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
 
   const next='请用新服务核对 17 加 23。';
   await page.locator('#file-input').setInputFiles({name:'第二份讲义.md',mimeType:'text/markdown',buffer:Buffer.from('合成观测值。')});
@@ -217,12 +222,12 @@ try {
   await until(()=>inference('b').some(call=>call.messages.includes(reminder)),'确认后应接续已排队的定时任务');
   await until(async ()=>(await state()).inferenceStatus==='ready','实际成功后应验证 B 的推理状态');
   assert.equal((await state()).pendingConnectionConsent,undefined);
-  const messages=app.store.getMessages('advisor').filter(m=>m.role==='user'&&m.source?.kind!=='showcase-student');
+  const messages=app.store.getMessages('advisor').filter(m=>m.role==='user');
   assert.deepEqual(messages.map(message=>message.text),[draft,prior,next]);
   assert.equal(messages.at(-1).attachments[0].name,'第二份讲义.md');
   assert.deepEqual(errors,[]);
   await fs.writeFile(path.join(dir,'verified.json'),JSON.stringify({
-    freshMode:'workspace-write',draftsSurviveReloadAndCancel:true,
+    freshMode:'danger-full-access',draftsSurviveReloadAndCancel:true,
     listSuccessWithInference401:true,inferenceReadyOnlyAfterActualLesson:true,scopeWarningBeforeB:true,
     rejectUnconfirmedStudentAPI:true,scheduledDeliveryWaitedForConsent:true,
     BReceivedPriorClassroomAfterConsent:true,duplicateStudentMessages:0,

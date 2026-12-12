@@ -167,8 +167,8 @@ try {
   await closeSettings();
   await ask(prompt,responseText);
   assert.equal(mcpCalls,1);
-  await page.getByText('工具记录',{exact:true}).click();
-  await page.getByText('调用 MCP 工具',{exact:true}).last().waitFor();
+  assert.ok(mcpHeaders>0);
+  assert.ok(!(await page.locator('#messages').textContent()).includes(header));
   await ask(requestLocal,'已保存待授权的命令。');
 
   await settings();
