@@ -50,7 +50,7 @@ function catalogEntries(config) {
   const known = official && !discovered.size ? [...deepseekModels.keys()] : [];
   // The official Flash aliases are still accepted by existing saved profiles.
   // Keep a single Flash row when the provider's discovery returns its old ids.
-  const candidates = [...known, ...discovered.keys()].map(id => official && flashAliases.has(id) ? 'deepseek-flash' : id);
+  const candidates = [...known, ...discovered.keys(), ...(config.enabledModels ?? [])].map(id => official && flashAliases.has(id) ? 'deepseek-flash' : id);
   const ids = new Set([primary, ...candidates.filter(id => !(official && flashAliases.has(primary) && id === 'deepseek-flash'))].filter(Boolean));
   const enabled = config.enabledModels && new Set(config.enabledModels);
   return [...ids].filter(id => id === primary || !enabled || enabled.has(id)).map(id => {

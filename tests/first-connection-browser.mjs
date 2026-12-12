@@ -73,7 +73,7 @@ try {
   await page.locator('#agent-access-form select:enabled').waitFor();
   assert.equal(await page.locator('#agent-access-form select').inputValue(),'danger-full-access');
   assert.equal(await page.getByRole('option',{name:'本机用户权限'}).count(),1);
-  await page.getByRole('button',{name:'关闭窗口'}).click();
+  await page.locator('#settings-page [data-return]').click();
   // Importing lessons with example messages must not override the model status.
   await app.store.addMessage('advisor',{role:'user',text:'旧空间的一节示范课',source:{kind:'showcase-student'}});
   await page.reload();
@@ -99,7 +99,7 @@ try {
   };
   const openSettings = () => page.locator('#settings-button').click();
   const fill = async service => {
-    await form.locator('[name="id"]').selectOption('new');
+    await page.locator('[data-provider=custom]').click();
     await form.locator('[name="protocol"]').selectOption('openai-completions');
     await form.locator('[name="baseUrl"]').fill('https://old-endpoint.invalid/v1');
     await form.locator('[name="apiKey"]').fill('fixture-old-endpoint-only');
@@ -110,6 +110,7 @@ try {
   };
   await page.getByRole('button',{name:'本机工具',exact:true}).click();
   await page.reload();
+  await page.locator('#settings-page [data-return]').click();
   await draftInput.waitFor();
   await assertDraft(draft,'课程讲义');
   assert.deepEqual(calls,[]);
@@ -120,12 +121,12 @@ try {
   for (const text of ['课堂上下文','资料','板书','图片','当前登录用户能读写的本机文件']) assert.ok(notice.includes(text));
   await page.locator('.connection-disclosure').scrollIntoViewIfNeeded();
   await page.screenshot({path:path.join(dir,'first-connection.png'),animations:'disabled'});
-  await form.getByRole('button',{name:'读取模型列表'}).click();
+  await form.getByRole('button',{name:'检查连接'}).click();
   await list.getByText(/已读取 1 个模型/).waitFor();
   assert.match(await verify.textContent(),/尚未.*验证/);
   assert.deepEqual(calls,[{service:'a',type:'list'}]);
-  await form.getByRole('button',{name:'保存并使用'}).click();
-  await page.locator('#modal').waitFor({state:'hidden'});
+  await form.getByRole('button',{name:/保存并使用|设为默认并启用/}).click();
+  await page.locator('#settings-page').waitFor({state:'hidden'});
   assert.equal(await page.locator('#connection-label').textContent(),'模型连接已配置');
   assert.equal(await page.locator('#connection-label').getAttribute('title'),'默认模型：test-tutor');
   assert.equal(await page.locator('.status-dot.needs-model').count(),0);
@@ -133,8 +134,8 @@ try {
   assert.equal((await state()).inferenceStatus,'unverified');
   const modelButton=page.locator('#composer-model-button');
   await modelButton.click();
-  await page.locator('#composer-model-select option:checked').waitFor({state:'attached'});
-  assert.equal(await page.locator('#composer-model-select').inputValue(),'test-tutor');
+  await page.locator('[data-model-option][aria-pressed=true]').waitFor({state:'attached'});
+  assert.equal(await page.locator('[data-model-option][aria-pressed=true]').getAttribute('data-model-option'),'test-tutor');
   assert.equal(await page.locator('#composer-model-efforts input').count(),0);
   assert.equal(await page.locator('[data-effort-note]').isVisible(),true);
   assert.equal(await modelButton.locator('[data-model-effort]').isVisible(),false);
@@ -150,7 +151,7 @@ try {
   await verify.getByText(/鉴权失败.*401/).waitFor();
   assert.match(await list.textContent(),/模型列表已读取/);
   await page.screenshot({path:path.join(dir,'list-ok-inference-401.png'),animations:'disabled'});
-  await page.getByRole('button',{name:'关闭窗口'}).click();
+  await page.locator('#settings-page [data-return]').click();
   const failedOriginal=app.store.getMessages('advisor').find(message=>message.text===draft);
   assert.equal(failedOriginal.attachments[0].name,'课程讲义.md');
 
@@ -162,7 +163,7 @@ try {
   await page.locator('#message-input:enabled').waitFor();
   await openSettings();
   await verify.getByText(/已通过实际辅导验证/).waitFor();
-  await page.getByRole('button',{name:'关闭窗口'}).click();
+  await page.locator('#settings-page [data-return]').click();
 
   const reminder='TEST_SCHEDULE_CONSENT：本机样本复习提醒。';
   const scheduled=await api('/api/scheduled-tasks',{action:'create',teacherId:'advisor',title:'样本复习提醒',
@@ -172,14 +173,14 @@ try {
   await fill('b');
   assert.match(await list.textContent(),/尚未验证/);
   assert.match(await verify.textContent(),/尚未.*验证/);
-  await form.getByRole('button',{name:'保存并使用'}).click();
+  await form.getByRole('button',{name:/保存并使用|设为默认并启用/}).click();
   await form.locator('#settings-status').getByText(/连接已保存/).waitFor();
   const switched=await state();
   assert.ok(switched.pendingConnectionConsent?.id);
   assert.equal(switched.inferenceStatus,'unverified');
   assert.equal(switched.modelListRead,false);
   assert.equal(switched.connections.find(connection=>connection.baseUrl===endpoint('a')).inferenceStatus,'ready');
-  await page.getByRole('button',{name:'关闭窗口'}).click();
+  await page.locator('#settings-page [data-return]').click();
 
   const next='请用新服务核对 17 加 23。';
   await page.locator('#file-input').setInputFiles({name:'第二份讲义.md',mimeType:'text/markdown',buffer:Buffer.from('合成观测值。')});

@@ -221,7 +221,7 @@ async function commitConnection(config, store, input) {
   const enabled=input.enabledModels ?? (profile.discoveredModels && previous?.enabledModels);
   if (Array.isArray(enabled)) {
     const choices=new Set(enabled);
-    profile.enabledModels=[...new Set([profile.model,...(profile.discoveredModels??[]).map(m=>m.id??m).filter(id=>choices.has(id))])];
+    profile.enabledModels=[...new Set([profile.model,...(profile.discoveredModels??previous?.enabledModels??matchedProvider(profile)?.suggestedModels??[]).map(m=>m.id??m).filter(id=>choices.has(id))])];
   }
   const scopeBefore = credentialScopes.get(config);
   const classroomScope = standby ? scopeBefore : await credentialScope(config,profile,key);

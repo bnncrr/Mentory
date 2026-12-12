@@ -117,27 +117,26 @@ try{
 
           if(!await model.isVisible())await page.locator('#mobile-chat').click();
           await model.click();
-          const dialog=page.locator('#modal');
-          await dialog.getByRole('heading',{name:'学习空间设置'}).waitFor();
-          const tabs=dialog.locator('.settings-tabs button');
+          const dialog=page.locator('#settings-page');
+          await dialog.getByRole('heading',{name:'模型接入'}).waitFor();
+          const tabs=dialog.locator('nav button');
           assert.equal(await tabs.count(),7);
-          assert.equal(new Set(await tabs.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top))).size,1);
-          await dialog.locator('[name=baseUrl]').fill('https://model-fixture.invalid/v1');
+          assert.equal(await page.locator('#modal[open]').count(),0);
           await dialog.locator('#test-connection').click();
           await dialog.getByText('请填写模型服务的 API Key。').waitFor();
           const bounds=await dialog.evaluate(node=>{
             const read=selector=>node.querySelector(selector).getBoundingClientRect();
-            return {header:read('.modal-header').top,outer:node.getBoundingClientRect().top,status:read('#connection-list-status').bottom,
-              actions:read('.modal-actions').top,save:read('#settings-form [type=submit], #settings-form .primary-button').bottom,
-              bottom:node.getBoundingClientRect().bottom};
+            return {header:read('header').top,status:read('#settings-status').bottom,
+              save:read('#settings-form .primary-button').bottom,bottom:node.getBoundingClientRect().bottom};
           });
-          assert.ok(bounds.header>=bounds.outer&&bounds.status<=bounds.actions&&bounds.save<=bounds.bottom,JSON.stringify(bounds));
+          assert.ok(bounds.header>=0&&bounds.status<=bounds.save&&bounds.save<=bounds.bottom,JSON.stringify(bounds));
           await shot('设置报错');
-          await tabs.getByText('模型用量',{exact:true}).click();
+          if(width<=760)await dialog.locator('header [data-section]').click();
+          await tabs.getByText('用量统计',{exact:true}).click();
           const usage=dialog.locator('.model-usage');
           await usage.getByText('还没有模型用量记录。',{exact:false}).waitFor();
           assert.doesNotMatch(await usage.textContent(),/回执|核对|核准|复核|审校|草稿|证据链/);
-          await dialog.getByRole('button',{name:'关闭窗口'}).click();
+          await dialog.locator('[data-return]').click();
 
           await page.goto(base+'/#chat/'+encodeURIComponent(teacher.id));
           await page.locator('#prepare-course-video').waitFor();

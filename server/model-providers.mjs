@@ -10,7 +10,8 @@ export const providers = [
   ['ark','火山方舟 Ark','openai-completions','https://ark.cn-beijing.volces.com/api/v3',['ARK_API_KEY']],
   ['ollama','本机 Ollama','openai-completions','http://127.0.0.1:11434/v1',[]],
   ['custom','自定义兼容服务','openai-completions','',[]],
-].map(([id,name,protocol,baseUrl,environment]) => ({id,name,protocol,baseUrl,environment}));
+].map(([id,name,protocol,baseUrl,environment]) => ({id,name,protocol,baseUrl,environment,
+  ...(id==='deepseek'&&{suggestedModels:['deepseek-flash','deepseek-v4-pro']})}));
 
 export function matchedProvider(profile) {
   return providers.find(p => p.id === profile.presetId && p.baseUrl === profile.baseUrl && p.protocol === profile.protocol);

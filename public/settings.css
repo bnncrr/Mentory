@@ -26,6 +26,7 @@
 #settings-page > nav h1 { margin: 0 14px; font-size: 22px; }
 #settings-page > article { overflow: auto; padding: 26px clamp(18px,4vw,72px) calc(36px + env(safe-area-inset-bottom)); }
 #settings-page > article > * { max-width: 780px; margin: auto; }
+#settings-page[data-active=connection] > article { padding-bottom:0; scroll-padding-bottom:110px; }
 #settings-page[data-active=connection] > article > * { max-width: 1100px; }
 #settings-page > article > h1 { font-size: 24px; margin-bottom: 20px; outline: none; }
 @media(max-width:760px) {
@@ -36,3 +37,56 @@
   #settings-page > article { padding-top: 16px; }
 }
 body:has(.settings-open) :is(#workspace,.topbar,#sidebar) { visibility: hidden; }
+
+.connection-center { display:grid; grid-template-columns: minmax(172px,22%) minmax(0,1fr); gap:clamp(20px,3vw,44px); }
+.connection-center [hidden] { display:none !important; }
+.provider-list { border-right:1px solid var(--border-subtle); padding-right:16px; }
+.provider-list h2 { color:var(--text-muted); font-size:13px; margin:0 10px 8px; }
+.provider-list button + h2 { margin-top:24px; }
+.provider-list button {
+  padding:10px 12px; width:100%; text-align:left; background:none; border:0; border-radius:10px;
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 6px; color:var(--text); line-height:1.5;
+  font-size:14px; overflow-wrap:anywhere;
+}
+.provider-list button:is(:hover,[aria-pressed=true]) { background:var(--bg-tint); color:var(--accent-hover); }
+.provider-list button[aria-pressed=true] { font-weight:650; }
+.provider-list em { grid-column:1/-1; font:400 12px/1.6 var(--font-ui); color:var(--text-muted); }
+.provider-list small { color:var(--success); }
+#settings-form h2 { margin:0; font-size:20px; }
+#settings-form { min-width:0; overflow-wrap:anywhere; }
+#settings-form .field { display:flex; flex-direction:column; align-items:stretch; min-width:0; gap:5px; }
+#settings-form .connection-vision { margin:0; }
+.connection-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+#settings-form :is(summary,.test-row button) { cursor:pointer; font-weight:600; }
+#settings-form summary { color:var(--accent-hover); padding:8px 0; }
+#settings-form p, #connection-destination, .test-row span { color:var(--text-secondary); font-size:13px; margin:4px 0; }
+.test-row, .connection-actions > div:last-child { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.test-row { margin:10px 0; }
+.test-row span { flex:1 1 150px; }
+.model-pool { padding:14px 16px; margin-top:8px; background:var(--canvas); border-radius:12px; }
+.model-pool input[type=search] { border:1px solid var(--border); border-radius:8px; padding:8px; width:100%; margin-top:8px; }
+[data-choices] { max-height:220px; overflow:auto; margin-top:6px; }
+[data-choices] > div { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+[data-choices] label { cursor:pointer; padding:7px 0; display:flex; gap:8px; align-items:center; }
+[data-choices] input { accent-color:var(--accent); width:16px; height:16px; flex:none; margin:0; }
+[data-choices] button { background:none; border:0; color:var(--accent-hover); flex:none; padding:6px; font-size:13px; }
+[data-choices] button:disabled { color:var(--success); }
+.connection-actions {
+  position:sticky; bottom:0; background:var(--paper); border-top:1px solid var(--border-subtle);
+  margin-top:18px; padding:12px 0 max(12px,env(safe-area-inset-bottom));
+}
+#settings-status:not(:empty) { padding-bottom:10px; font-size:14px; }
+.connection-actions > div:last-child { justify-content:flex-end; }
+@media(max-width:980px) {
+  .connection-center { display:block; }
+  .provider-list { display:flex; gap:6px; overflow-x:auto; padding:0 0 10px; margin-bottom:12px; border:0; align-items:center; }
+  .provider-list :is(button,h2) { width:auto; white-space:nowrap; flex:none; margin:0; }
+  .provider-list button { background:var(--canvas); }
+  .provider-list button + h2 { margin:0 6px; }
+  .provider-list em { display:none; }
+}
+@media(max-width:560px) {
+  .connection-pair { display:block; }
+  .connection-actions > div:last-child { gap:6px; }
+  .connection-actions button { flex:auto; padding-inline:8px; }
+}

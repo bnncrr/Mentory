@@ -54,6 +54,13 @@ try {
     unexpected.push('external');
     return route.abort();
   });
+  const diagnostics=[];
+  page.on('request',req=>{if(req.url().includes('/api/settings'))diagnostics.push(req.method());});
+  await page.goto(origin+'/#settings/connection');
+  await page.locator('#messages').waitFor({state:'attached'});
+  await page.locator('#pinned-advisor button').first().waitFor({state:'attached'});
+  assert.equal(await page.locator('#settings-page,#settings-button:visible,#composer-model-button:visible').count(),0);
+  assert.deepEqual(diagnostics,[]);
   await page.goto(origin+'/#chat/'+teacher.id);
   await page.locator('#board-surface').waitFor();
   for(const selector of ['#new-page','[data-tool=text]','[data-course-actions]','#send-button']){

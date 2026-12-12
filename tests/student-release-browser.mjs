@@ -390,13 +390,13 @@ try {
   const form = page.locator('#settings-form');
   await form.waitFor();
   assert.equal(sent, 0);
-  await form.locator('[name="id"]').selectOption('new');
+  await page.locator('[data-provider=custom]').click();
   await form.locator('[name="protocol"]').selectOption('deepseek');
   await form.locator('[name="baseUrl"]').fill('http://127.0.0.1:' + provider.address().port);
   await form.locator('[name="apiKey"]').fill(fixtureKey);
   await form.locator('[name="model"]').fill('deepseek-flash');
   await form.getByRole('button', { name: '保存并使用' }).click();
-  await page.locator('#modal').waitFor({ state: 'hidden' });
+  await page.locator('#settings-page').waitFor({ state: 'hidden' });
   assert.equal(await page.getByLabel('给老师发消息').inputValue(), lessonQuestion);
   assert.match(await page.locator('.attachment-chip').innerText(), /合成讲义/);
   assert.equal(providerCalls.length, 0);
