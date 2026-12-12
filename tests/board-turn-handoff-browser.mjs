@@ -158,6 +158,15 @@ try {
   await load(fresh);
   assert.deepEqual(readStroke(await live(fresh),blue),[savedMouse]);
   await fresh.close();
+  // The merged stroke protects its page from replacement. Run the replacement
+  // race on fresh paper, and verify that the original survives both operations.
+  const freshPaper=post(b);
+  await b.locator('#new-page').click();
+  await b.getByLabel('这一页的主题').fill('准备下一题');
+  await b.getByLabel('这一页的主题').press('Enter');
+  assert.equal((await freshPaper).status(),200);
+  await saved(b);
+  const replacementPage=serverBoard().pages[1].id;
   report.mouse={stroke:savedMouse,pageId:originalPage,zeroPostsDuringLock:true,refreshedDuringLock:true,lostRecoveryAckRetried:true};
 
   await installPointerLog();
@@ -174,7 +183,8 @@ try {
   await finish();
   await b.locator('#board-surface').getByText('老师的新题',{exact:true}).first().waitFor();
   const replaced=serverBoard();
-  assert.equal(replaced.pages[0].blocks[0].id,'teacher-replacement');
+  assert.deepEqual(readStroke(replaced,blue),[{...savedMouse,anchor:{...savedMouse.anchor,observedAt:'last-view'}}]);
+  assert.equal(replaced.pages[1].blocks[0].id,'teacher-replacement');
   assert.equal(readStroke(replaced,green).length,0);
   await showDraft(b);
   await screenshot(b,'touch-handoff-teacher-replacement');
@@ -186,9 +196,9 @@ try {
   await dialog(b).getByRole('button',{name:'复制到新黑板页',exact:true}).click();
   assert.equal((await copying).status(),200);
   await dialog(b).waitFor({state:'hidden'});
-  assert.deepEqual(serverBoard().pages[0],replaced.pages[0]);
+  assert.deepEqual(serverBoard().pages.slice(0,2),replaced.pages);
   assert.deepEqual(readStroke(serverBoard(),green),[savedTouch]);
-  report.touch={stroke:savedTouch,replacedPageId:originalPage,copiedPageId:serverBoard().pages[1].id,teacherContentIntact:true};
+  report.touch={stroke:savedTouch,replacedPageId:replacementPage,copiedPageId:serverBoard().pages[2].id,teacherContentIntact:true};
 
   // An actual Chromium touchcancel retains the last move while the board is idle.
   await draftButton(b).waitFor({state:'hidden'});
