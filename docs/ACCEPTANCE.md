@@ -19,8 +19,10 @@
 
 在仓库外的独立磁盘目录设置 `TMPDIR`，使用独立临时学习空间和随机回环端口。模型诊断只用协议替身，Ollama 标签和环境变量白名单使用合成输入。
 
+- 运行 `node --test tests/{course-directory-tool,course-file-policy,scheduled-delivery,course-handoff,classroom-multi-protocol,classroom-stage-services,launcher-health}.test.mjs`，核对错课与错件拒绝、前台命令超时、取消与启动竞态、接手失败重试及评分期间的连接保护。保持项目事件流或截图浏览器开启，检查退出码和学习空间锁。
+- 运行 `node --test tests/{directory-attachments,source-revisions,reader-regions,classroom-export}.test.mjs`，核对特殊文件名重启、可写来源与历史快照、同摘要不同路径、旧挂载恢复和原件被替换后的拒绝结果。检查 90°、270° 与正向混排页的词框和裁图、超过 200 MiB 的双页 PDF 原消息与课堂出处、含白板或视频的离线导出提示。
 - 运行 `node --test tests/model-providers.test.mjs tests/connections.test.mjs tests/model-selection.test.mjs tests/credential-consent.test.mjs`，核对预设、凭据范围、并发备用保存、在途保护、重启与授权、模型选择和四协议诊断。用模拟服务收到的请求逐项核对固定文本、缺少工具和课堂数据、首字和终态。超时、鉴权及额度错误只显示安全提示。
-- 运行 `node tests/settings-browser.mjs` 和 `node tests/first-connection-browser.mjs`。从输入框进入设置，检查分组、刷新、前进后退及 Esc，比较工作区节点、滚动位置、附件、引用、待交笔迹和未发送的文字。检查首问未自动发送、仅保存备用不换服务、启用新服务后发送前确认。
+- 运行 `node tests/settings-browser.mjs` 和 `node tests/first-connection-browser.mjs`。从输入框进入设置，检查左上角只有「← 返回学习」，核对分组、刷新、前进后退及 Esc，比较工作区节点、滚动位置、附件、引用、待交笔迹和未发送的文字。检查首问未自动发送、仅保存备用不换服务、启用新服务后发送前确认。
 - 运行 `node tests/model-connection-browser.mjs`、`node tests/composer-model-browser.mjs` 和 `node tests/showcase-reader-browser.mjs`，检查宽窄布局、快捷筛选、思考档和联系人偏好，核对只读展厅直达设置地址没有设置入口或诊断请求。
 
 班主任学习总览用 `node --test tests/heatmap-footprint.test.mjs` 复验本地日期、连续天数、五档和零活动。运行 `node tests/agy-batch1-browser.mjs` 从桌面和窄屏检查 53 周共 371 个位置、未来日占位、月份与图例、最近一周可见及日期详情。零态保留足迹与首课入口，隐藏空日程。
