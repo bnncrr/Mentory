@@ -31,11 +31,9 @@
 <div class="sidebar-mast"><a class="brand" href="/" aria-label="Mentory 首页"><img class="brand-logo" src="/brand/mentory-logo.png" alt="Mentory"></a><button id="nav-dismiss" class="icon-button mobile-only" type="button" aria-label="关闭学习导航"><svg class="ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div>
 <nav id="teacher-list" class="teacher-list" aria-label="老师与课程空间"><div id="pinned-advisor"></div>
 <div class="sidebar-section-label"><span>课程空间</span><select id="course-status-filter" aria-label="筛选课程状态" hidden></select><button type="button" id="manage-courses" aria-label="管理课程" title="查找、归档或恢复课程">管理</button></div>
-<div class="course-scroll-frame">
-  <div id="active-tutors" role="group" aria-label="课程列表"></div>
+  <div id="active-tutors" tabindex="0" role="group" aria-label="课程列表"></div>
   <p class="course-space-empty">暂无在学课程</p>
-  <div class="course-scrollbar" role="scrollbar" aria-label="滚动课程空间" aria-controls="active-tutors" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0" hidden><span></span></div>
-</div></nav>
+</nav>
 <button id="add-course" class="add-course"><svg class="ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> 添加课程</button>
 <div class="sidebar-rule"></div><nav class="workspace-nav" aria-label="学习工具">
 <button type="button" id="plan-nav" data-view="plan"><svg class="ui-glyph" aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4m9-4v4m-13 3.5h17M8 15h2m4 0h2"/></svg> 学习安排</button>

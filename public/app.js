@@ -2872,19 +2872,36 @@ const spaces=createCourseSpaces({element:$('#active-tutors'),filter:$('#course-s
     writeAddress(courseAddress(id));
     return openWorkspaceAddress();
   },
-  openActions:id=>{
+  openActions:(id,anchor)=>{
     if(showcase)return;
     const course=courses().find(c=>c.id===id);
     if(!course||ui.sending||ui.captureLock)return;
-    showModal(course.name,'',`<div class="space-actions"><button type="button" data-space-action="add">添加老师</button><button type="button" data-space-action="group">创建群聊</button><button type="button" data-space-action="discuss">和班主任商量</button><button type="button" data-space-action="files">打开课程资料</button><button type="button" data-space-action="archive">${course.archived?'恢复课程':'归档课程'}</button><button type="button" data-space-action="rename">重命名课程</button><button type="button" class="management-danger" data-space-action="delete">永久删除课程</button></div>`);
-    $('.space-actions').onclick=async event=>{
+    const menu=document.createElement('div');
+    menu.popover='auto';
+    menu.className='space-actions';
+    menu.setAttribute('role','dialog');
+    menu.setAttribute('aria-label',course.name+'的课程操作');
+    menu.innerHTML=`<button type="button" data-space-action="add">添加老师</button><button type="button" data-space-action="group">创建群聊</button><button type="button" data-space-action="discuss">和班主任商量</button><button type="button" data-space-action="files">打开课程资料</button><button type="button" data-space-action="archive">${course.archived?'恢复课程':'归档课程'}</button><button type="button" data-space-action="rename">重命名课程</button><button type="button" class="management-danger" data-space-action="delete">永久删除课程</button>`;
+    anchor.after(menu);
+    anchor.setAttribute('aria-expanded','true');
+    menu.ontoggle=()=>{
+      if(menu.matches(':popover-open'))return;
+      anchor.setAttribute('aria-expanded','false');
+      menu.remove();
+    };
+    menu.showPopover({source:anchor});
+    const rect=anchor.getBoundingClientRect();
+    menu.style.left=Math.max(8,Math.min(rect.right+4,innerWidth-menu.offsetWidth-8))+'px';
+    menu.style.top=Math.max(8,Math.min(rect.top,innerHeight-menu.offsetHeight-8))+'px';
+    menu.querySelector('button').focus({preventScroll:true});
+    menu.onclick=async event=>{
       const action=event.target.closest('button')?.dataset.spaceAction;
+      if(!action)return;
+      menu.hidePopover();
       if(action==='add'){editCourseTeacher(course);return;}
       if(action==='group'){openGroupForm(course);return;}
       if(action==='rename'){renameCourse(course);return;}
       if(action==='delete'){deleteCourse(course);return;}
-      if(!action)return;
-      closeModal();
       try{
         if(action==='discuss')await discussWithAdvisor(()=>chooseReference({type:'course',id:course.id,name:course.name}));
         else if(action==='files')await switchView('files',course.id);
@@ -3271,7 +3288,7 @@ installCodeCopy();
  $('#board-widget-open').addEventListener('click',expandBoardWidget);
  $('#board-drafts').addEventListener('click',()=>showBoardDrafts().catch(handleError));
  draftUpdates.onmessage=()=>void renderBoardDrafts();
- document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
+ document.addEventListener('keydown',e=>{if(document.querySelector('.widget-wrap[popover], #message-actions:popover-open, .board-editor:popover-open, .space-actions:popover-open') || e.key==='Escape'&&document.querySelector('dialog[open]'))return;
  if(ui.view==='chat'&&hasBoard()&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
    if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();undoInk(e.shiftKey||e.key.toLowerCase()==='y');}
    else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!locked()){

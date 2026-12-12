@@ -32,74 +32,10 @@ function memberAria(teacher,people){
   return ' aria-label="'+esc(teacher.name+'，同名老师中的第 '+index+' 位'+(topic?'，'+topic:''))+'"';
 }
 
-function bindCourseScrollbar(list) {
-  const frame=list.parentElement;
-  const bar=frame.querySelector('.course-scrollbar');
-  const thumb=bar.firstElementChild;
-  let range=0, travel=0, thumbHeight=0, thumbTop=0, grabOffset=0;
-
-  function syncPosition() {
-    const fraction=range?Math.max(0,Math.min(1,list.scrollTop/range)):0;
-    thumbTop=travel*fraction;
-    thumb.style.transform=`translateY(${thumbTop}px)`;
-    bar.setAttribute('aria-valuenow',String(Math.round(fraction*100)));
-    frame.toggleAttribute('data-more-above',range>0 && list.scrollTop>1);
-    frame.toggleAttribute('data-more-below',range>0 && list.scrollTop<range-1);
-  }
-  function measure() {
-    range=list.clientHeight>0?list.scrollHeight-list.clientHeight:0;
-    if(range<=1 && document.activeElement===bar){
-      (list.querySelector('[data-space]')||document.getElementById('manage-courses')).focus({preventScroll:true});
-    }
-    bar.hidden=range<=1;
-    frame.toggleAttribute('data-scrollable',!bar.hidden);
-    const height=bar.clientHeight;
-    // Keep small thumbs easy to grab, including in a short landscape drawer.
-    const minHeight=Math.min(40,height*.6);
-    thumbHeight=height?Math.max(minHeight,height*list.clientHeight/list.scrollHeight):0;
-    travel=height-thumbHeight;
-    thumb.style.height=thumbHeight+'px';
-    syncPosition();
-  }
-  function moveToPointer(event) {
-    if(travel<=0)return;
-    list.scrollTop=(event.clientY-bar.getBoundingClientRect().top-grabOffset)*range/travel;
-    syncPosition();
-  }
-  bar.addEventListener('pointerdown',event=>{
-    if(event.button!==0||!event.isPrimary)return;
-    const offset=event.clientY-bar.getBoundingClientRect().top-thumbTop;
-    grabOffset=offset>=0 && offset<=thumbHeight?offset:thumbHeight/2;
-    bar.focus({preventScroll:true});
-    bar.setPointerCapture(event.pointerId);
-    moveToPointer(event);
-  });
-  bar.addEventListener('pointermove',event=>{
-    if(bar.hasPointerCapture(event.pointerId))moveToPointer(event);
-  });
-  bar.addEventListener('wheel',event=>{
-    if(event.ctrlKey||!event.deltaY)return;
-    const unit=event.deltaMode===1?16:event.deltaMode===2?list.clientHeight:1;
-    event.preventDefault();
-    list.scrollTop+=event.deltaY*unit;
-  },{passive:false});
-  bar.addEventListener('keydown',event=>{
-    const page=Math.max(1,list.clientHeight-36);
-    const shifts={ArrowDown:40,ArrowUp:-40,PageDown:page,PageUp:-page,Home:-range,End:range};
-    if(!Object.hasOwn(shifts,event.key))return;
-    event.preventDefault();
-    list.scrollTop+=shifts[event.key];
-  });
-  list.addEventListener('scroll',syncPosition,{passive:true});
-  new ResizeObserver(measure).observe(list);
-  return measure;
-}
-
 export function createCourseSpaces({element,filter,selectTeacher,openActions,openCourseHome}) {
   let expanded=new Set(), lastActive='', latest;
   filter.innerHTML=courseStatuses.map(([value,label])=>'<option value="'+value+'">'+label+'</option>').join('');
   filter.addEventListener('change',()=>{if(latest)render(...latest);});
-  const measureScroll=bindCourseScrollbar(element);
   const storageKey=()=>workspaceKey('expanded-courses');
   function remember(){
     try{localStorage.setItem(storageKey(),JSON.stringify([...expanded]));}catch{}
@@ -154,7 +90,6 @@ export function createCourseSpaces({element,filter,selectTeacher,openActions,ope
           if(id){element.querySelector('['+attr+'="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});break;}
         }
       }
-      measureScroll();
     }
     if(activeId&&activeId!==lastActive){
       const current=element.querySelector('[aria-current="page"]');
@@ -177,8 +112,7 @@ export function createCourseSpaces({element,filter,selectTeacher,openActions,ope
       button.setAttribute('aria-expanded',String(open));
       document.getElementById(button.getAttribute('aria-controls')).hidden=!open;
       element._rendered=null;
-      measureScroll();
-    }else if(button.dataset.courseActions)openActions(button.dataset.courseActions);
+    }else if(button.dataset.courseActions)openActions(button.dataset.courseActions,button);
     else if(button.dataset.courseHome)openCourseHome(button.dataset.courseHome);
     else if(button.dataset.teacher)selectTeacher(button.dataset.teacher);
   });

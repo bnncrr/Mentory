@@ -26,11 +26,11 @@ for(const engine of ['chromium','firefox']){
         const advisorFiles=page.locator('#advisor-files-tab');
         await advisorFiles.waitFor();
         if(width===390)await page.locator('#menu-toggle').click();
-        const navigation=page.locator('.course-scroll-frame');
+        const navigation=page.locator('.course-space-empty');
         await page.getByText('暂无在学课程',{exact:true}).waitFor();
         assert.deepEqual(await navigation.evaluate(el=>{
-          const style=getComputedStyle(el);return [style.borderTopColor,style.boxShadow];
-        }),['rgba(0, 0, 0, 0)','none']);
+          const style=getComputedStyle(el);return [style.borderTopWidth,style.boxShadow];
+        }),['0px','none']);
         await shot('零课程');
         if(width===390)await page.locator('#nav-dismiss').click();
 

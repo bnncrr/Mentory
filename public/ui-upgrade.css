@@ -22,6 +22,7 @@ body { background: var(--canvas); }
 .sidebar .workspace-nav button { min-height: 38px; padding: var(--space-8); font-size: var(--text-sm); line-height: 20px; }
 .sidebar .profile-button { padding: var(--space-8) var(--space-8) var(--space-2); }
 .sidebar .profile-button small { font-size: var(--text-xs); line-height: 18px; }
+:root:not([data-showcase]) .sidebar .workspace-status:not(:has(.offline,.needs-model)) { display:none; }
 .sidebar .workspace-status { font-size: var(--text-xs); line-height: 18px; }
 .sidebar .teacher-button { min-height: 54px; padding: var(--space-8); border-radius: var(--radius-control); }
 .teacher-label strong { font-size: var(--text-sm); line-height: 20px; font-weight: var(--font-semibold); }
@@ -29,21 +30,6 @@ body { background: var(--canvas); }
 .teacher-avatar { width: 32px; height: 34px; border-radius: var(--radius-control); background: var(--bg-tray); color: var(--ink-secondary); font-size: var(--text-sm); line-height: 20px; }
 .teacher-avatar.head { background: var(--bg-tray); color: var(--accent-ink); }
 
-/* The course shelf is an inset well, not a second flat menu.
-   Keep its frame visible even when the list is short and cannot scroll. */
-.course-scroll-frame,
-.course-scroll-frame[data-scrollable] {
-  padding: var(--space-4);
-  background: var(--course-well);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-panel);
-  box-shadow: none;
-}
-.course-scroll-frame:focus-within { border-color: var(--focus-ring); }
-.course-scroll-frame::before,
-.course-scroll-frame::after { left: 5px; right: 20px; }
-.course-scroll-frame::before { top: 1px; }
-.course-scroll-frame::after { bottom: 1px; }
 .course-space-empty { font-size: var(--text-xs); line-height: 18px; }
 .course-space { margin: 0; }
 .sidebar .space-toolbar { border: 0; border-radius: var(--radius-control); background: transparent; }
@@ -286,7 +272,7 @@ body { background: var(--canvas); }
   .sidebar .brand { padding-bottom: 0; }
   .brand-logo { height: 34px; }
   .sidebar .teacher-list { min-block-size: var(--minimum-teacher-list); }
-  .sidebar .course-scroll-frame { min-block-size: var(--minimum-course-well); }
+  .sidebar #active-tutors { min-block-size: var(--minimum-course-well); }
   .sidebar-section-label { margin-bottom: var(--space-2); }
   .sidebar .teacher-button { min-height: 42px; padding-block: var(--space-4); }
   .sidebar .space-toggle { min-height: 31px; padding-block: var(--space-4); }
@@ -295,7 +281,6 @@ body { background: var(--canvas); }
 }
 @media (max-height: 480px) {
   .sidebar .workspace-status { padding-block: var(--space-2); }
-  .sidebar .workspace-status:not(:has(.offline,.needs-model)) { display: none; }
   .sidebar .profile-button { padding-block: var(--space-4); }
 }
 @media (max-height: 620px) and (pointer: coarse) {
@@ -303,12 +288,6 @@ body { background: var(--canvas); }
   .sidebar :is(.space-toggle,.teacher-button,.workspace-nav button) { min-height: 44px; }
 }
 
-.course-scroll-frame:has(#active-tutors:empty) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-.course-scroll-frame:has(#active-tutors:empty) .course-space-empty { color: var(--nav-secondary); }
 [data-control-region="plan-empty"] p { text-wrap: pretty; }
 
 /* Keep the same rail, chat measure and header baseline across desktop views. */
@@ -320,7 +299,6 @@ body { background: var(--canvas); }
   .sidebar .sidebar-mast { margin-bottom:30px; }
   .sidebar .teacher-button { min-height:46px; }
   .sidebar .teacher-list .sidebar-section-label { margin:21px 2px 7px; }
-  .sidebar .course-scroll-frame { border-radius:var(--radius-panel); }
   .sidebar .space-toggle { gap:6px; }
   .sidebar .space-toggle .space-name { font-size:13px; }
 

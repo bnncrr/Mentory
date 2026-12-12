@@ -19,15 +19,17 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto(url);
   const rail=page.locator('#active-tutors');
-  const bar=page.getByRole('scrollbar',{name:'滚动课程空间'});
-  const frame=page.locator('.course-scroll-frame');
+  const overflow=expected=>page.waitForFunction(expected=>{
+    const list=document.querySelector('#active-tutors');
+    return (list.scrollHeight>list.clientHeight)===expected;
+  },expected);
   const sidebar=page.locator('#sidebar'),navToggle=page.locator('#menu-toggle');
   const waitForEdges=(above,below)=>page.waitForFunction(([above,below])=>{
-    const frame=document.querySelector('.course-scroll-frame');
-    return frame.hasAttribute('data-more-above')===above && frame.hasAttribute('data-more-below')===below;
+    const list=document.querySelector('#active-tutors');
+    return (list.scrollTop>1)===above && (list.scrollHeight-list.clientHeight-list.scrollTop>1)===below;
   },[above,below]);
   await page.locator('#pinned-advisor button').waitFor();
-  assert.ok(await bar.isHidden());
+  await overflow(false);
   assert.equal(await page.locator('.advisor-entry .teacher-label').innerText(),'班主任');
   assert.ok(await page.locator('.advisor-entry .advisor-compass').isVisible());
   assert.ok(await page.locator('#header-title .advisor-compass').isVisible());
@@ -60,26 +62,38 @@ try{
   const compassSize=await advisorMark.boundingBox();
   assert.equal(compassSize.width,compassSize.height);
   await rail.locator('[data-space]').nth(3).waitFor();
-  assert.ok(await bar.isHidden());
-  assert.equal(await frame.getAttribute('data-scrollable'),null);
+  await overflow(false);
+  assert.equal(await page.locator('.course-scroll-frame,.course-scrollbar').count(),0);
+  assert.equal(await rail.evaluate(el=>getComputedStyle(el).scrollbarWidth),'thin');
   const closedRow=rail.locator('.space-toolbar:has([aria-expanded="false"])').first();
   const courseAction=closedRow.locator('[data-course-actions]');
   assert.equal(await courseAction.evaluate(el=>getComputedStyle(el).opacity),'1');
   await closedRow.locator('[data-space]').focus();
   await page.keyboard.press('Tab');
   assert.ok(await courseAction.evaluate(el=>el.matches(':focus-visible')));
+  await courseAction.click();
+  const menu=page.locator('.space-actions:popover-open');
+  await menu.waitFor();
+  assert.equal(await menu.locator('button').count(),7);
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  await page.keyboard.press('Escape');
+  await menu.waitFor({state:'hidden'});
+  await courseAction.click();
+  await menu.waitFor();
+  await page.locator('.sidebar-section-label span').click();
+  await menu.waitFor({state:'hidden'});
   await page.locator('.advisor-entry').focus();
   await page.screenshot({animations:'disabled',path:path.join(output,'sidebar-four.png')});
   const fewToggles=await rail.locator('[data-space]').all();
   for(const toggle of fewToggles)if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
   await page.setViewportSize({width:1360,height:735});
-  await bar.waitFor();
+  await overflow(true);
   await page.setViewportSize({width:1360,height:1100});
-  await bar.waitFor({state:'hidden'});
+  await overflow(false);
   await page.setViewportSize({width:1360,height:735});
-  await bar.waitFor();
+  await overflow(true);
   for(const toggle of fewToggles)await toggle.click();
-  await bar.waitFor({state:'hidden'});
+  await overflow(false);
   await rail.locator('[data-space]').first().click();
   await page.setViewportSize({width:1360,height:820});
   for(const name of names.slice(4))courses.push((await app.store.createCourse({name})).course);
@@ -97,34 +111,28 @@ try{
   const before=await pinned.boundingBox();
   await waitForEdges(false,true);
   await page.screenshot({animations:'disabled',path:path.join(output,'sidebar-64.png')});
-  const thumb=await bar.locator('span').boundingBox();
-  const track=await bar.boundingBox();
-  const startX=thumb.x+thumb.width/2,startY=thumb.y+thumb.height/2;
-  await page.mouse.move(startX,startY);
-  await page.mouse.down();
-  await page.mouse.move(startX,track.y+track.height/2,{steps:6});
-  await page.mouse.up();
-  await waitForEdges(true,true);
-  const halfway=Number(await bar.getAttribute('aria-valuenow'));
-  assert.ok(halfway>45 && halfway<55);
+  await rail.evaluate(el=>el.scrollTop=(el.scrollHeight-el.clientHeight)/2);
+  await page.waitForFunction(()=>{
+    const list=document.querySelector('#active-tutors');
+    return Math.abs(list.scrollTop/(list.scrollHeight-list.clientHeight)-.5)<.01;
+  });
   await page.screenshot({animations:'disabled',path:path.join(output,'sidebar-middle.png')});
-  await bar.press('End');
+  await rail.press('End');
   await waitForEdges(true,false);
-  assert.equal(await bar.getAttribute('aria-valuenow'),'100');
-  await bar.press('PageUp');
+  await rail.press('PageUp');
   await waitForEdges(true,true);
-  await bar.press('End');
+  await rail.press('End');
   await waitForEdges(true,false);
   assert.deepEqual(await pinned.boundingBox(),before);
   for(const button of ['#pinned-advisor','#add-course','#files-nav','#plan-nav','#settings-button']){
     assert.ok(await page.locator(button).evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight;}),button);
   }
-  await bar.press('Home');
+  await rail.press('Home');
   await waitForEdges(false,true);
   await rail.hover();
   await page.mouse.wheel(0,170);
   await waitForEdges(true,true);
-  await bar.press('Home');
+  await rail.press('Home');
   await waitForEdges(false,true);
   await page.mouse.move(0,0);
   await page.locator('#manage-courses').click();
@@ -159,10 +167,11 @@ try{
   await search.fill('59');
   await page.getByRole('button',{name:'打开跨学科专题 59课堂'}).click();
   await page.locator('#header-title .classroom-course').getByText('跨学科专题 59').waitFor();
-  assert.ok(await rail.evaluate(el=>{
+  await page.waitForFunction(()=>{
+    const el=document.querySelector('#active-tutors');
     const row=el.querySelector('.active').getBoundingClientRect(),area=el.getBoundingClientRect();
     return row.top>=area.top-1 && row.bottom<=area.bottom+1;
-  }));
+  });
   const active=page.locator('#header-title .classroom-course');
   const courseToggle=rail.locator('[data-space="'+id+'"]');
   const current=await active.textContent();
@@ -257,6 +266,7 @@ try{
     await page.setViewportSize({width,height});
     if(width<=760)await page.locator('#menu-toggle').click();
     await rail.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+    await waitForEdges(true,false);
     const dimensions=await rail.evaluate(el=>({listHeight:el.clientHeight,listScrolled:el.scrollTop,full:document.documentElement.scrollWidth}));
     assert.ok(dimensions.listHeight>=35 && dimensions.listScrolled>0,JSON.stringify(dimensions));
     assert.ok(dimensions.full<=width);
@@ -284,13 +294,11 @@ try{
   const phone=await browser.newPage({viewport:{width:390,height:740},hasTouch:true,isMobile:true});
   await phone.goto(url);
   await phone.locator('#menu-toggle').tap();
-  const phoneBar=phone.getByRole('scrollbar',{name:'滚动课程空间'});
-  await phoneBar.waitFor();
+  await phone.locator('#active-tutors').waitFor();
   for(const selector of ['.advisor-entry','.space-toggle','.space-add']){
     const hit=await phone.locator(selector).first().boundingBox();
     assert.ok(hit.width>=44 && hit.height>=44,selector);
   }
-  const phoneTrack=await phoneBar.boundingBox(),phoneThumb=await phoneBar.locator('span').boundingBox();
   const touch=await phone.context().newCDPSession(phone);
   async function swipe(x,fromY,toY){
     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:fromY}]});
@@ -300,8 +308,6 @@ try{
     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   }
   const phoneList=phone.locator('#active-tutors');
-  await swipe(phoneTrack.x+phoneTrack.width/2,phoneThumb.y+phoneThumb.height/2,phoneTrack.y+phoneTrack.height*.7);
-  await phone.waitForFunction(()=>Number(document.querySelector('.course-scrollbar').getAttribute('aria-valuenow'))>50);
   const scrolled=await phoneList.evaluate(el=>el.scrollTop);
   const listBox=await phoneList.boundingBox();
   await swipe(listBox.x+listBox.width/2,listBox.y+listBox.height*.7,listBox.y+listBox.height*.3);
@@ -354,5 +360,5 @@ try{
     assert.deepEqual(app.store.getMessages(saved.id).filter(item=>item.role==='assistant').map(item=>item.authorTeacherId),[people.at(-1).id]);
   }
   assert.deepEqual(errors,[]);
-  console.log('空列表、4 门和 64 门课的滚动提示、鼠标拖动、键盘、触屏、桌面与手机布局，以及归档、独立对话与引用通过。',output);
+  console.log('空列表、4 门和 64 门课的原生滚动、课程浮层、键盘、触屏、桌面与手机布局，以及归档、独立对话与引用通过。',output);
 }finally{await browser?.close();await app.close();}
