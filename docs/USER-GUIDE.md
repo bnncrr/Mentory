@@ -15,9 +15,12 @@ mentory
 
 Linux 独立学生包使用 `./scripts/install.sh` 安装，再运行 `./scripts/mentory`。该安装器需要 Bash、GNU tar、bzip2、flock 和 uv，并会准备语音、Chromium 和 Office 环境。也可双击安装生成的 `Mentory.desktop`。需要后台运行时用独立包中的 `./scripts/install-service.sh`，加 `--enable` 才启用登录自启。
 
-在「设置 → 模型连接」选择 DeepSeek 原生、OpenAI Chat Completions 兼容、OpenAI Responses 或 Anthropic Messages，填写服务根地址、凭据和模型 ID，也可从提供方读取候选模型。「保存并使用」后下一轮采用所选连接。本机 Ollama 可使用兼容协议和 `http://127.0.0.1:11434/v1`。模型须支持工具调用，发图片时选择具备读图能力的模型。
+打开「设置 → 模型接入」，选择 DeepSeek、OpenAI、Anthropic Claude、OpenRouter、Google Gemini、硅基流动、火山方舟或本机 Ollama。也可以选择「自定义兼容服务」，在「高级选项」中填入协议和根地址。
 
-粘贴保存的凭据留在本机，默认 DeepSeek 连接也能用 `MENTORY_API_KEY` 或显式的 `MENTORY_API_KEY_FILE` 配置。用量页按日期、老师或群、模型分别显示可核对用量与缺少回执的轮次。
+1. 给连接起名，粘贴密钥或选择本机服务进程可读取的环境变量。Ollama 默认使用 `http://127.0.0.1:11434/v1`，通常无需密钥。默认 DeepSeek 连接仍支持 `MENTORY_API_KEY` 和 `MENTORY_API_KEY_FILE`。
+2. 点「检查连接」读取模型列表，勾选可用模型并指定默认模型。服务未提供列表时可手填模型 ID。需要验证文字回复时，点「试发测试消息」。这可能产生费用，只会发送固定短句。实际辅导还需要工具调用能力，发送图片和黑板画面时要选支持读图的模型。
+3. 首次连接点「保存并使用」。已有连接时，点「仅保存备用连接」即可保留当前辅导服务。准备换用时，选择已保存的连接并点「设为默认并启用」。更换服务或密钥后，请核对课堂内容的接收方。
+4. 点「返回学习」或按 Esc 回到原对话，检查问题和附件后自行发送。输入框下方的模型按钮可以筛选当前连接的模型、选择思考强度，也可以打开「管理模型连接」。在「设置 → 用量统计」按日期、老师或群和模型查看已有记录。
 
 ### 本机工具与文件交付
 

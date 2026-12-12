@@ -120,7 +120,7 @@ npx github:bnncrr/Mentory
 
 ### 首次配置模型
 
-启动后在浏览器打开「**设置 → 模型连接**」，选择支持工具调用的模型，填入服务地址、模型 ID 与所需凭据，保存后即可从班主任开始。默认 DeepSeek 连接也支持通过环境变量 `MENTORY_API_KEY` 或 `MENTORY_API_KEY_FILE` 配置（按需设置 `MENTORY_BASE_URL` 和 `MENTORY_MODEL`）。
+启动后在浏览器打开「**设置 → 模型接入**」，选择服务和凭据来源，检查连接并指定支持工具调用的默认模型。点「保存并使用」后即可从班主任开始。默认 DeepSeek 连接也支持通过环境变量 `MENTORY_API_KEY` 或 `MENTORY_API_KEY_FILE` 配置（按需设置 `MENTORY_BASE_URL` 和 `MENTORY_MODEL`）。
 
 ---
 
