@@ -6,6 +6,8 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { Readable, Writable } from 'node:stream';
 import { once } from 'node:events';
+import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createApp } from '../server/app.mjs';
 import { boardReferenceHash } from '../public/board-reference.js';
 
@@ -284,6 +286,27 @@ test('upload batch request dispatch returns the durable receipt and serves the o
     assert.deepEqual((await dispatch('/api/state',undefined,newId,replacement)).body.advisorFiles,[]);
     assert.deepEqual((await dispatch('/api/upload/batches/'+id,undefined,workspaceId)).body.items[0].receipt,receipt);
   }finally{await replacement.close();}
+});
+
+test('关停时释放未收完的请求，重开后没有部分消息',async t=>{
+  const f=await fixture(t);
+  const received=once(f.app.server,'request');
+  const client=http.request({host:'127.0.0.1',port:f.app.config.port,path:'/api/messages',
+    method:'POST',headers:{'content-type':'application/json'}});
+  client.on('error',()=>{});
+  try {
+    client.write('{"teacherId":"advisor","text":"unfinished');
+    const [req]=await received;
+    assert.equal(req.complete,false);
+    const closed=await Promise.race([
+      f.app.close().then(()=>true),
+      delay(2000,false,{ref:false}),
+    ]);
+    assert.equal(closed,true,'关停仍在等待客户端补齐请求');
+    assert.equal(req.destroyed,true);
+  } finally {client.destroy();}
+  await f.restart();
+  assert.deepEqual(f.app.store.getMessages('advisor'),[]);
 });
 
 test('HTTP服务优雅重启等待取消完成，不留下晚到轮次写入', async t => {

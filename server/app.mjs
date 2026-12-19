@@ -1932,6 +1932,8 @@ export async function createApp(overrides={}) {
   const close=()=>closePromise||=(async()=>{
     closing=true;
     shutdown.abort();
+    // server.close() waits for active uploads, even if the peer stops sending.
+    for(const req of activeWrites)if(!req.complete)req.destroy();
     const edits=video.stopEdits();
     const exports=[...activeClassroomExports.values()];
     for(const controller of activeClassroomExports.keys())controller.abort();
