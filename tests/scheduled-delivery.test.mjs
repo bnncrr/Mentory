@@ -46,6 +46,25 @@ test('定时交付按原生任务和发生时间去重，包括崩溃后的部�
   await turns.close();
 });
 
+test('关停与定时交付落盘交错时释放等待，保留待办供重启接手', async t=>{
+  const dataDir=await fs.mkdtemp(path.join(tmpdir(),'mentory-schedule-close-'));
+  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  const store=await createStore({dataDir}).init();
+  const {renderRecurringReminderBatchFraming}=await upstreamImport('@deepseek-ai/dsh-schedule');
+  const turns=createScheduledTurns({store,claim:assert.fail,onQueued:()=>{},onError:assert.fail});
+  const delivery={id:'closing',source:{kind:'schedule'},content:[{type:'text',
+    text:renderRecurringReminderBatchFraming([{record:{id:'schedule-closing',prompt:'提醒'},
+      occurrenceAt:'2026-12-01T10:00:00.000Z'}])}]};
+  const pending=turns.enqueue('advisor',delivery);
+  await turns.close();
+  const {completion}=await pending;
+  const settled=await Promise.race([completion.then(()=>true),new Promise(resolve=>setImmediate(()=>resolve(false)))]);
+  assert.equal(settled,true,'关停后不应再挂起原生 whenIdle');
+  const restored=await createStore({dataDir}).init();
+  assert.equal(restored.getScheduledRuns().length,1);
+  assert.equal(restored.getScheduledRuns()[0].status,scheduledPending);
+});
+
 test('选模型和启动失败分别退避，后续任务照常执行',async t=>{
   const runs=['model','launch','good'].map(id=>({id,teacherId:id,status:scheduledPending}));
   const errors=[], launched=[], released=[];

@@ -54,6 +54,8 @@ export function createScheduledTurns({ store, launch, claim, turnTarget, onQueue
   }
 
   function waitFor(runId) {
+    // An accepted enqueue can finish persisting after close drained the waiters.
+    if (closed) return Promise.resolve();
     if (completions.has(runId)) return completions.get(runId).promise;
     if (store.getRun(runId)?.status !== scheduledPending) return Promise.resolve();
     const completion = Promise.withResolvers();
