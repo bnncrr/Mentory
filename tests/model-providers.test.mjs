@@ -107,6 +107,33 @@ test('备用并发保存不切换活动连接，四种协议试发仅固定文�
   assert.deepEqual((await (await fetch(base+'/api/teachers/advisor/model')).json()).models.map(m=>m.id),['a']);
 });
 
+test('Messages 试发须在有效停止原因后收到 message_stop，断流不能报成功', async t => {
+  const input={id:'new',mode:'probe',baseUrl:'http://127.0.0.1:12345',model:'fixture'};
+  const text={type:'content_block_delta',delta:{type:'text_delta',text:'好'}};
+  const reason=stop_reason=>({type:'message_delta',delta:{stop_reason}});
+  const end=reason('end_turn');
+  const stop={type:'message_stop'};
+  let rows;
+  t.mock.method(globalThis,'fetch',async()=>{
+    const wire=Buffer.from(rows.map(row=>'data: '+JSON.stringify(row)+'\r\n\r\n').join(''));
+    const split=wire.indexOf('好')+1;
+    return new Response(new ReadableStream({start(controller){
+      controller.enqueue(wire.subarray(0,split));
+      controller.enqueue(wire.subarray(split));
+      controller.close();
+    }}));
+  });
+  for (const protocol of ['deepseek','anthropic-messages']) {
+    const probe=()=>discoverModels({}, {...input,protocol});
+    for (rows of [[text,end],[text,stop],[text,stop,end],[end,stop],[text,reason('max_tokens'),stop]]) {
+      await assert.rejects(probe(),/未返回有效结果/);
+    }
+    for (rows of [[text,end,stop],[text,reason('stop_sequence'),stop]]) {
+      assert.equal((await probe()).ok,true);
+    }
+  }
+});
+
 test('列表分页不丢命名空间，拒绝循环游标、无终态的试发及跨目的地环境凭据',async t=>{
   const input={id:'new',protocol:'anthropic-messages',baseUrl:'http://127.0.0.1:12345/v1',model:'x'};
   const urls=[];

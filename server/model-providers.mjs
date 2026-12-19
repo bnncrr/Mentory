@@ -69,7 +69,7 @@ export async function probe(profile,key,signal) {
   const options = {method:'POST', headers:request.headers, signal,
     body:JSON.stringify({...JSON.parse(request.body),stream:true})};
   return providerResponse(request.url,options,async response => {
-    let firstMs, complete=false, buffer='';
+    let firstMs, complete=false, stopReason, buffer='';
     const messages = connection.protocol === 'anthropic-messages';
     const responses = connection.protocol === 'openai-responses';
     function consume(row) {
@@ -78,7 +78,11 @@ export async function probe(profile,key,signal) {
       let text;
       if (messages) {
         if (row.delta?.type==='text_delta') text=row.delta.text;
-        if (row.type==='message_delta') complete=['end_turn','stop_sequence'].includes(row.delta?.stop_reason);
+        if (row.type==='message_delta' && row.delta?.stop_reason!=null) stopReason=row.delta.stop_reason;
+        if (row.type==='message_stop') {
+          if (firstMs===undefined || !['end_turn','stop_sequence'].includes(stopReason)) throw Error();
+          complete=true;
+        }
       } else if (responses) {
         if (row.type==='response.output_text.delta') text=row.delta;
         if (row.type==='response.completed') complete=row.response?.status==='completed';
