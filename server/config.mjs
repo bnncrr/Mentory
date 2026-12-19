@@ -46,5 +46,8 @@ export function configuration(overrides = {}) {
   return result;
 }
 export function safeError(error) {
-  return String(error?.message || error || '未知错误').replace(/sk\x2d[A-Za-z0-9_-]+/g, '[已隐藏凭据]').slice(0, 1200);
+  return String(error?.message || error || '未知错误')
+    .replace(/(\b(?:authorization|x-api-key|api[ _-]?key)["']?[ \t]*[:=][ \t]*["']?(?:(?:Bearer|Basic|Token)[ \t]+)?|\bBearer[ \t]+)[^\s"',}]+/gi, '$1[已隐藏凭据]')
+    .replace(/sk\x2d[A-Za-z0-9_.-]+/g, '[已隐藏凭据]')
+    .slice(0, 1200);
 }
