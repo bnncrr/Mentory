@@ -9,7 +9,10 @@ import { agreementSkeleton } from '../server/agreement-files.mjs';
 
 async function fixture(t) {
   const dataDir = await fs.mkdtemp(join(tmpdir(),'mentory-agreement-'));
-  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}).catch(error=>{
+    // Windows 上数据锁句柄在服务关闭前会阻止删除锁文件；句柄随进程退出释放，残留由系统临时目录回收。
+    if(!['EBUSY','EPERM','ENOTEMPTY'].includes(error.code))throw error;
+  }));
   const store = createStore({dataDir});
   await store.init();
   return store;

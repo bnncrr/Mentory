@@ -7,7 +7,7 @@ export const localFileInstructions = '你在真实的本机工作目录中使用
 
 const fail = (message,status=400) => Object.assign(Error(message),{status});
 const mayReceiveLearningRecord = (contact,courseId) =>
-  contact.role==='tutor' && typeof courseId==='string' && contact.courseId===courseId;
+  (contact.role==='tutor'||contact.role==='group') && typeof courseId==='string' && contact.courseId===courseId;
 const sharePrompt='学生本轮明确分享的原答。需要关联时使用实际记录编号：';
 
 

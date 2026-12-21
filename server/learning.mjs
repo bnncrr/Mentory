@@ -259,15 +259,19 @@ export function learningSourcesMarkdown(sources, materials, markdownPath) {
     const id = ref.materialId || ref.fileId || ref.id;
     const name = ref.name || ref.title || ref.fileName || ref.materialName || ref.path;
     const url = ref.url || ref.href || ref.sourceUrl;
-    const file = materials.find(item => item.id === id || item.id === name || (url && item.url === url))
-      || materials.find(item => item.name === name && materials.filter(other => other.name === name).length === 1);
+    const identified = Boolean(id || url);
+    const file = materials.find(item => item.id === id || (url && item.url === url) || (!identified && item.id === name))
+      || (!identified && materials.find(item => item.name === name && materials.filter(other => other.name === name).length === 1));
     const pages = [ref.page ?? ref.pageNumber ?? ref.pages].flat().filter(value => Number.isSafeInteger(Number(value)) && Number(value)>0);
     const title = String(file?.name || name || id || '课程材料').replace(/\s+/g,' ').replace(/[\\\[\]*_`]/g,'\\$&');
     const label = title + (pages.length ? ' · 第 ' + pages.join('、') + ' 页' : '');
+    if (id && !file) return label;
     const href = file?.relativePath ? markdownPath(file.relativePath) : String(file?.url || url || '');
     if (!file?.relativePath && !/^(?:\/files\/|https?:\/\/)/i.test(href)) return label;
-    const target = href.replace(/[\s()<>]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-    return '[' + label + '](' + (pages.length && /\.pdf(?:$|[?#])/i.test(target) ? target.split('#')[0] + '#page=' + Number(pages[0]) : target) + ')';
+    const target = href.replace(/[\s()<>#]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+    const link = page => '[' + title + (page ? ' · 第 ' + page + ' 页' : '') + ']('
+      + (/\.pdf(?:$|[?#])/i.test(target) && page ? target.split('#')[0] + '#page=' + Number(page) : target) + ')';
+    return (pages.length ? pages.map(link) : [link()]).join('；');
   }).join('；');
 }
 

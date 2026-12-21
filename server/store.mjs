@@ -885,6 +885,7 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
     teacher.instructionDir = teacherInstructionDir(teacher);
     teacher.docsPending = true;
     if (teachingGuidance) teacher.teachingGuidance = teachingGuidance;
+    if (teachingGuidance) teacher.guidanceAgreementVersion = draft.preferencesVersion;
     draft.teachers.push(teacher);
     const primary = course.teacherId === id;
     const opening = primary ? handoffText(draft, course, {opening:true, agreements:Object.values(agreementsFor(course))}) : [
@@ -961,8 +962,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
     const current = teacher.teachingGuidance || '';
     if (guidance === current) return teacher;
     if (current !== expected) throw Object.assign(new Error('授课指引已有更新，请先重新读取。'), {status:409});
-    if (guidance) teacher.teachingGuidance = guidance;
-    else delete teacher.teachingGuidance;
+    if (guidance) { teacher.teachingGuidance = guidance; teacher.guidanceAgreementVersion = draft.preferencesVersion; }
+    else { delete teacher.teachingGuidance; delete teacher.guidanceAgreementVersion; }
     teacher.updatedAt = now();
     return teacher;
   });

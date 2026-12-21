@@ -3078,7 +3078,7 @@ async function showRecords(courseId,recordId,request,address){
  try{
    const {records=[],...course}=await readPage('/api/courses/'+encodeURIComponent(courseId));
    if(!currentNavigation(request,address)||!panel.isConnected||course.id!==courseId)return;
-   panel.innerHTML=renderLearningRecords(records,{courseId});
+   panel.innerHTML=renderLearningRecords(records,{courseId,files:course.files});
    ui.recordTeacherId=course.teacherId;
    ui.recordList=records;
    if(recordId){
