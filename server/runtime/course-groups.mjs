@@ -4,7 +4,7 @@ import { constants } from 'node:fs';
 import { mkdir, open, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { directAttachmentPrompt, localFileInstructions, selectionContext } from '../conversation-context.mjs';
+import { directAttachmentPrompt, localFileInstructions, selectedLearningRecords, selectionContext } from '../conversation-context.mjs';
 import { materialEvidencePath, verifyEvidenceFile } from '../submission-evidence.mjs';
 import { isCredentialMaterialName, materialMimeTypes } from '../material-types.mjs';
 import { directoryEntry, verifyUploadedDirectory } from '../directory-attachments.mjs';
@@ -349,6 +349,10 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
       global:store.readAgreementFile?.('global')?.markdown??'',
     };
     const selectedReferences=selectionContext(store,selected);
+    const sharedRecords=selectedLearningRecords(store,store.getTeacher(group.id),selected)
+      .map(({recordId,courseId,revision,question,studentAttempt})=>({
+        recordId,courseId,revision,document:JSON.stringify({question,studentAttempt}),
+      }));
     const readContext={
       name:'read_shared_course_context',
       description:'续读本群的共享交接和学习约定，或学生在本轮引用的对象。按返回的 nextOffset 继续。',
@@ -358,10 +362,14 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
         if(!Number.isSafeInteger(offset)||offset<0)throw Error('请使用回执里的下一页位置。');
         let document;
         if(referenceId!==undefined){
-          const ref=selectedReferences.find(item=>item.id===referenceId);
-          if(!ref)throw Error('只能续读学生在这条消息引用的对象。');
-          const {summary,recent,description}=ref;
-          document=JSON.stringify({summary,recent,description});
+          const record=sharedRecords.find(item=>item.recordId===referenceId);
+          if(record)document=record.document;
+          else{
+            const ref=selectedReferences.find(item=>item.id===referenceId);
+            if(!ref)throw Error('只能续读学生在这条消息引用的对象。');
+            const {summary,recent,description}=ref;
+            document=JSON.stringify({summary,recent,description});
+          }
         }else{
           if(!Object.hasOwn(sharedDocuments,section))throw Error('请选择共享的交接或学习约定。');
           document=sharedDocuments[section];
@@ -498,8 +506,13 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
         remaining-=projection.content.length;
         return {...ref,...projection};
       });
+      const records=sharedRecords.map(({recordId,courseId,revision,document})=>{
+        const projection=contextPage(document,0,remaining);
+        remaining-=projection.content.length;
+        return {recordId,courseId,revision,...projection};
+      });
       const peerIds=new Set(policy.peers(owner.botId,room,{slots:ids.map(id=>({id,status:'waiting'}))}));
-      return '这是学生的课程群《'+group.name+'》。群工具可省略群名，也可用当前群编号 '+group.id+'。你是'+(self?.name||'课程老师')+'。用中文回答。分工：'+(self?.description||'按眼下的学习任务提供帮助')+'。群内称呼与点名方式：'+members.filter(({bot})=>peerIds.has(bot.id)).map(({teacher,bot})=>teacher.name+'（@'+bot.name+'）').join('、')+'。共享课程约定与进度：\n'+JSON.stringify(documents)+'\n本轮学生引用的对象：'+JSON.stringify(references)+'\n有 nextOffset 时可用 read_shared_course_context 读取后续内容，选择原 section 或 referenceId。'+'\n需要另一位成员接话时，可用 list_bots 查询本群的公开分工与唯一点名。同名时按分工选择，把返回的 mention 原样写入发言。使用群里和课程共享的信息。历史附图中标为 read by 的段落是当时另一模型的转述，判断视觉细节需要以本次能看到的原图为据。'
+      return '这是学生的课程群《'+group.name+'》。群工具可省略群名，也可用当前群编号 '+group.id+'。你是'+(self?.name||'课程老师')+'。用中文回答。分工：'+(self?.description||'按眼下的学习任务提供帮助')+'。群内称呼与点名方式：'+members.filter(({bot})=>peerIds.has(bot.id)).map(({teacher,bot})=>teacher.name+'（@'+bot.name+'）').join('、')+'。共享课程约定与进度：\n'+JSON.stringify(documents)+'\n本轮学生引用的对象：'+JSON.stringify(references)+'\n本轮学生引用的学习记录：'+JSON.stringify(records)+'\n有 nextOffset 时可用 read_shared_course_context 读取后续内容，选择原 section 或 referenceId。'+'\n需要另一位成员接话时，可用 list_bots 查询本群的公开分工与唯一点名。同名时按分工选择，把返回的 mention 原样写入发言。使用群里和课程共享的信息。历史附图中标为 read by 的段落是当时另一模型的转述，判断视觉细节需要以本次能看到的原图为据。'
         +'\n'+localFileInstructions+' 以实际工具结果报告操作完成情况。失败的操作如实说明，合适时可按回执修正后再试。'
         +(workDir?'\n本群工作目录：'+workDir+'。学生要求提供成品时，用文件和命令工具在这里制作、检查，再用 present 或 deliver_file 交付。交付会在群里生成你署名的附件消息。可以单发附件。输入原件只读。':'')
         +'\n回应同伴时先确定争议落在哪一步。从原题、定义或原始材料独立核对，保留已有依据的步骤。对照两种说法时使用一致的条件和范围。局部证据只能支持相应范围内的结论。引用原文时保留句段前后顺序，明确区分材料直接支持的事实和进一步推断。'

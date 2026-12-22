@@ -7,7 +7,7 @@ export const localFileInstructions = '你在真实的本机工作目录中使用
 
 const fail = (message,status=400) => Object.assign(Error(message),{status});
 const mayReceiveLearningRecord = (contact,courseId) =>
-  contact.role==='tutor' && typeof courseId==='string' && contact.courseId===courseId;
+  (contact.role==='tutor'||contact.role==='group') && typeof courseId==='string' && contact.courseId===courseId;
 const sharePrompt='学生本轮明确分享的原答。需要关联时使用实际记录编号：';
 
 
@@ -78,7 +78,7 @@ export function resolveContextReferences(store,contact,requested=[]) {
     }
     if(type==='learning-record'){
       if(!mayReceiveLearningRecord(contact,item.courseId))
-        throw Object.assign(fail('请选择本课的私教来分享原答。'),{code:'LEARNING_RECORD_SCOPE'});
+        throw Object.assign(fail('请选择本课的私教或课程群来分享原答。'),{code:'LEARNING_RECORD_SCOPE'});
       const record=store.getPublishedLearningRecord(item.courseId,id);
       if(!record?.exercise || record.revision!==item.revision)throw fail('学习记录已变化，请重新打开它再引用。',409);
       references.set(type+':'+id,{type,id,courseId:item.courseId,revision:record.revision,name:'我的原答'});

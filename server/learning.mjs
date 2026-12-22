@@ -1,3 +1,6 @@
+import {learningSourceResolver} from '../public/material-index.js';
+import {storedBoardReferences} from '../public/board-reference.js';
+import {citedBoardBlock} from './board-history.mjs';
 import {createHash} from 'node:crypto';
 
 // Derived display fields (such as the showcase label) do not change the revision.
@@ -179,15 +182,21 @@ export function exerciseSources(state,courseId,teacherId,message) {
     .sort((first,second)=>first.order-second.order);
   const completed=message.runId && completedReplies(state,new Set([teacherId])).get(message.runId);
   const reply=newEvents.find(item=>item.messageId===completed?.id);
-  return publicExercise({id:exercise.id,order:source.order,prompt,priorPublications,variantOf:exercise.variantOf,reply});
+  return publicExercise({id:exercise.id,order:source.order,prompt,priorPublications,variantOf:exercise.variantOf,reply},message);
 }
 
-function publicExercise(exercise) {
+function publicExercise(exercise,message) {
+  const references=storedBoardReferences(message);
   const {priorPublications,prompt,reply,variantOf,id,order}=exercise;
   const source=event=>{
     if(!event)return;
     const {id,blockId,pageId,messageId,runId,version,text,revision,order}=event;
-    return {id,blockId,pageId,messageId,runId,version,text,revision,order};
+    const index=messageId ? -1 : references.findIndex(ref=>{
+      if(ref?.pageId!==pageId || ref.blockId!==blockId)return false;
+      const target=citedBoardBlock(message.submission?.board,ref);
+      return target?.matches && target.source.content===text;
+    });
+    return {id,blockId,pageId,messageId,runId,version,text,revision,order,...(index>=0 && {referenceIndex:index})};
   };
   return {id,order,prompt:source(prompt),priorPublications:priorPublications.map(source),
     ...(variantOf && {variantOf}),...(reply && {reply:source(reply)})};
@@ -253,21 +262,16 @@ export function courseProgress(records = []) {
 }
 
 export function learningSourcesMarkdown(sources, materials, markdownPath) {
-  const entries = Array.isArray(sources) ? sources : sources ? [sources] : [];
-  return entries.filter(Boolean).map(source => {
-    const ref = typeof source === 'string' ? {name:source} : source;
-    const id = ref.materialId || ref.fileId || ref.id;
-    const name = ref.name || ref.title || ref.fileName || ref.materialName || ref.path;
-    const url = ref.url || ref.href || ref.sourceUrl;
-    const file = materials.find(item => item.id === id || item.id === name || (url && item.url === url))
-      || materials.find(item => item.name === name && materials.filter(other => other.name === name).length === 1);
-    const pages = [ref.page ?? ref.pageNumber ?? ref.pages].flat().filter(value => Number.isSafeInteger(Number(value)) && Number(value)>0);
-    const title = String(file?.name || name || id || '课程材料').replace(/\s+/g,' ').replace(/[\\\[\]*_`]/g,'\\$&');
-    const label = title + (pages.length ? ' · 第 ' + pages.join('、') + ' 页' : '');
-    const href = file?.relativePath ? markdownPath(file.relativePath) : String(file?.url || url || '');
-    if (!file?.relativePath && !/^(?:\/files\/|https?:\/\/)/i.test(href)) return label;
-    const target = href.replace(/[\s()<>]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
-    return '[' + label + '](' + (pages.length && /\.pdf(?:$|[?#])/i.test(target) ? target.split('#')[0] + '#page=' + Number(pages[0]) : target) + ')';
+  return renderLearningSources(materials,markdownPath)(sources);
+}
+
+export function renderLearningSources(materials,markdownPath) {
+  const resolve=learningSourceResolver(materials,markdownPath);
+  return sources=>[sources].flat().filter(Boolean).flatMap(resolve).map(({label,url})=>{
+    const title=String(label).replace(/\s+/g,' ').replace(/[\\\[\]*_`]/g,'\\$&');
+    if(!url)return title;
+    const target=url.replace(/[\s()<>]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+    return '['+title+']('+target+')';
   }).join('；');
 }
 

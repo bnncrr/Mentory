@@ -75,10 +75,12 @@ test('published exercise receipts constrain completion and verify a shared varia
   const ref={type:'learning-record',id:record.id,courseId:course.id,revision:record.revision};
   const advisor=store.getTeacher('advisor');
   const group=await store.createGroup(course.id,{name:'小组课',teacherIds:[teacher.id,second.id]});
-  for(const contact of [foreign.teacher,advisor,group]){
+  for(const contact of [foreign.teacher,advisor]){
     assert.throws(()=>resolveContextReferences(store,contact,[ref]),{status:400,code:'LEARNING_RECORD_SCOPE'});
     assert.deepEqual(selectedLearningRecords(store,contact,[ref]),[]);
   }
+  const groupShared=resolveContextReferences(store,group,[ref]);
+  assert.equal(selectedLearningRecords(store,group,groupShared)[0].studentAttempt,answer);
   assert.throws(()=>resolveContextReferences(store,second,[{...ref,revision:'stale'}]),{status:409});
   const origin={recordId:record.id,courseId:course.id,revision:record.revision};
   const refused=await turn(second,'请给一道题。');
@@ -144,7 +146,7 @@ test('published exercise receipts constrain completion and verify a shared varia
   const app=await createApp({dataDir,port:0,mock:true});
   try{
     const before=app.store.getSnapshot();
-    for(const contact of [foreign.teacher,advisor,group]){
+    for(const contact of [foreign.teacher,advisor]){
       const body={teacherId:contact.id,text:'请讨论选中的学习记录。',contextReferences:[ref]};
       const request=Object.assign(Readable.from([Buffer.from(JSON.stringify(body))]),{
         url:'/api/messages',method:'POST',headers:{

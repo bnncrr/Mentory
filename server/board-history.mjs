@@ -118,7 +118,7 @@ const blockName = block => ({id:block.id,type:kindOf(block),title:short(block.ti
 const pageName = page => ({id:page.id,title:short(page.title,100),blocks:page.blocks?.length??0,strokes:page.ink?.length??0,notes:page.notes?.length??0,...(page.teacherAppendOnly && {teacherAppendOnly:true})});
 const sizeOf = value => JSON.stringify(value).length;
 
-function citedBoardBlock(board,ref) {
+export function citedBoardBlock(board,ref) {
   if (!Array.isArray(board?.pages)) return;
   const pages=board.pages.filter(page=>page?.id===ref.pageId), page=pages[0];
   if (pages.length!==1 || !Array.isArray(page.blocks)) return;

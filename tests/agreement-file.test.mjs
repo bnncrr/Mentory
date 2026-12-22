@@ -7,12 +7,18 @@ import { createStore } from '../server/store.mjs';
 import { createApp } from '../server/app.mjs';
 import { agreementSkeleton } from '../server/agreement-files.mjs';
 
-async function fixture(t) {
+async function fixture(t,serve=false) {
   const dataDir = await fs.mkdtemp(join(tmpdir(),'mentory-agreement-'));
-  t.after(()=>fs.rm(dataDir,{recursive:true,force:true}));
+  let app;
+  t.after(async()=>{
+    await app?.close();
+    await fs.rm(dataDir,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+  });
   const store = createStore({dataDir});
   await store.init();
-  return store;
+  if (!serve) return store;
+  app=await createApp({store,mock:true,port:0,previousPort:0});
+  return {store,app};
 }
 
 test('live agreement files drive every reader and persist only file metadata', async t=>{
@@ -109,9 +115,7 @@ test('an edit during state commit wins the file compare-and-swap', async t=>{
 });
 
 test('Markdown download and range preserve the current agreement bytes under file guards',async t=>{
-  const store=await fixture(t);
-  const app=await createApp({store,mock:true,port:0,previousPort:0});
-  t.after(()=>app.close());
+  const {store,app}=await fixture(t,true);
   const base=await app.listen();
   const filename=join(store.dataDir,'AGENTS.md');
   const original=agreementSkeleton('global',null,'先看直觉。','保留手写补充。');

@@ -795,14 +795,16 @@ test('示范与真实记录保留出处，明确的新起点优先', async t => 
   await store.addMessage(teacher.id,{id:'real',role:'user',text:'第一拍进入'});
   const file={id:'score',name:'谱面 [修订].pdf',relativePath:'originals/abc (1).pdf',url:'/files/courses/score/originals/abc%20(1).pdf'};
   await store.mutate(draft=>{draft.courses[0].materials.push(file);});
-  const sources=[{materialId:'score',page:2},{materialId:'score'},'原来口述的节奏',{name:'参考讲义',url:'/files/courses/score/originals/参考讲义.pdf',page:3}];
+  const sources=[{materialId:'score',page:2},{materialId:'score'},'原来口述的节奏',
+    {url:file.url+'#page=1',page:4},{name:'参考讲义',url:'/files/courses/score/originals/参考讲义.pdf',page:3}];
   await store.addLearningRecord(course.id,{id:'demo-record',summary:'完成示范第一拍',messageId:'demo',sources});
   assert.equal(store.getCourse(course.id).progress,undefined);
   assert.equal(store.getLearningRecords(course.id)[0].showcase,true);
   const doc=await fs.readFile(path.join(course.workDir,'LEARNING.md'),'utf8');
   assert.ok(doc.includes('[谱面 \\[修订\\].pdf · 第 2 页](originals/abc%20%281%29.pdf#page=2)'));
   assert.ok(doc.includes('[谱面 \\[修订\\].pdf](originals/abc%20%281%29.pdf)；原来口述的节奏'));
-  assert.ok(doc.includes('[参考讲义 · 第 3 页](/files/courses/score/originals/参考讲义.pdf#page=3)'));
+  assert.ok(doc.includes('](originals/abc%20%281%29.pdf#page=4)；参考讲义 · 第 3 页'));
+  assert.ok(!doc.includes('参考讲义.pdf'));
   assert.doesNotMatch(doc,/"fileId"|"pageNumber"/);
   await store.addLearningRecord(course.id,{id:'real-record',summary:'明确现在第一拍进入',messageId:'real',sources:'口述节奏'});
   const prior='';
