@@ -22,7 +22,7 @@ import {capabilitySettings} from './capability-settings.mjs';
 import {groupWorkRuntime} from './group-work.mjs';
 import {nativeTeacherId,teacherBinding} from './native-ownership.mjs';
 import {saveTeacherModel,teacherModelPreference} from './teacher-models.mjs';
-import {directStudentMessage, installTeacherMemoryStorage, memoryWriteGuard, ownStudentQuotes, recallMemoryFiles, teacherMemoryPrompt, threadCurrentOfPart} from './teacher-memory.mjs';
+import {directStudentMessage, installTeacherMemoryStorage, ownStudentQuotes, recallMemoryFiles, teacherMemoryPrompt, threadCurrentOfPart} from './teacher-memory.mjs';
 import {nativeContinuityReceipts,withClassroomContinuityInstructions} from './classroom-continuity.mjs';
 import {toolActivityTitle} from '../../public/agent-activity.js';
 import { directoryEntries } from '../../public/material-index.js';
@@ -283,28 +283,13 @@ export async function createRuntime({store,config={},pinnedKey}) {
         const scope=await memoryScope(requestedScope,turn,student,write);
         if(args.always===true && scope!=='team')throw Error('总是显示只适用于全队记忆。');
         exec.signal?.throwIfAborted();
-        if(write && tool.name==='remember'){
-          const guardScope=scope==='team'?{kind:'team'}:scope==='own'||scope==='group'?turn.scope:{kind:'bot',botId:scope};
-          const guarded=await memoryWriteGuard(store,guardScope,nativeArgs);
-          if(guarded.error)throw Error(guarded.error);
-          if(guarded.replace!==undefined)nativeArgs.replace=guarded.replace;
-        }
-        try{
-          return execute(scope===undefined?nativeArgs:{...nativeArgs,scope},{
-            ...exec,
-            ...(write?{mentoryMemorySource:{source:memoryStudentPointer(turn.teacherId,student.id)}}:{
-              mentoryRecallScope:source=>turn.scope.kind!=='group' || source.kind!=='bot',
-              mentoryRecallFiles:(source,day)=>recallMemoryFiles(store,source,day),
-            }),
-          });
-        }catch(error){
-          if(error?.code==='memory/no-match' && nativeArgs.replace!==undefined){
-            const next=new Error(String(error.message)+'\n订正没有生效。请先 recall 核对当前记忆原文，用与文件一致的原文订正，或用 forget 删除旧条目。不要用新增代替订正。');
-            next.code=error.code;
-            throw next;
-          }
-          throw error;
-        }
+        return execute(scope===undefined?nativeArgs:{...nativeArgs,scope},{
+          ...exec,
+          ...(write?{mentoryMemorySource:{source:memoryStudentPointer(turn.teacherId,student.id)}}:{
+            mentoryRecallScope:source=>turn.scope.kind!=='group' || source.kind!=='bot',
+            mentoryRecallFiles:(source,day)=>recallMemoryFiles(store,source,day),
+          }),
+        });
       }
       if(owner){
         if(tool.name==='list_bots')return groupWork.listMembers(args,exec.agent);
@@ -1031,13 +1016,8 @@ export async function createRuntime({store,config={},pinnedKey}) {
           run.sharedLearning=()=>({messageId:current.id,records:selectedLearningRecords(store,teacher,current.contextReferences)});
         const roleContext = () => [
           (() => {
-            const current = store.getTeacher?.(teacher.id) ?? teacher;
-            const guidance = current.teachingGuidance;
-            const superseded = guidance && current.guidanceAgreementVersion!==undefined && current.preferencesVersion!==undefined &&
-              current.guidanceAgreementVersion < current.preferencesVersion;
-            return guidance && (superseded
-              ? '这位老师的授课指引（学生确认的长期偏好；此指引基于较早的全局约定，冲突以当前约定为准）：\n'
-              : '这位老师的授课指引（学生确认的长期偏好，按当前问题灵活采用）：\n')+guidance;
+            const guidance = (store.getTeacher?.(teacher.id) ?? teacher).teachingGuidance;
+            return guidance && '这位老师的授课指引（学生确认的长期偏好，按当前问题灵活采用）：\n'+guidance;
           })(),
           courseLayer && store.getHandoff && (() => {
             const handoff=store.getHandoff(courseLayer.id,{compact:true,includeAgreements:false});
@@ -1045,7 +1025,7 @@ export async function createRuntime({store,config={},pinnedKey}) {
             return '班主任给本课的最新交接：'+shown+(shown.length<handoff.length
               ? '\n可用 learning_history 的 handoffOffset='+shown.length+' 与 courseId='+courseLayer.id+' 续读。' : '');
           })(),
-          courseLayer && learningRecordsContext(store.getTeachingRecords?.(courseLayer.id,teacher.id)??[]),
+          courseLayer && '本课学习记录：'+json(store.getTeachingRecords?.(courseLayer.id,teacher.id)??[]),
         ];
         const boardEvidence=()=>{
           if(!privateClassroom)return '';
@@ -1340,21 +1320,6 @@ async function readInstructionFile(dataDir,filename) {
     if (error.code === 'ENOENT') return '';
     throw error;
   });
-}
-
-function learningRecordsContext(records) {
-  const rows = (Array.isArray(records) ? records : []).map((record, index) => ({
-    record, index, time: Date.parse(record?.createdAt) || 0
-  })).sort((a, b) => a.time - b.time || a.index - b.index);
-  const latest = new Map();
-  for (const row of rows) if (row.record?.teacherId) latest.set(row.record.teacherId, row);
-  const projected = rows.map(({ record }) => {
-    if (!record?.teacherId || latest.get(record.teacherId)?.record === record) return record;
-    const { unresolved, nextStep, ...history } = record;
-    return history;
-  });
-  return '本课学习记录（按时间从早到晚排列；每位老师最后一条是其当前判断，更早的条目只作过程历史，其中的「尚未解决」「下次继续」已被该老师后续记录取代，不再作为当前要求；全课最新起点以课程元数据里的 progress 为准。需要早期完整记录时调用 learning_history）：'
-    + json(projected);
 }
 
 function teachingRules(role) {

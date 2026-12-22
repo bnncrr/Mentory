@@ -107,3 +107,36 @@ export function linkedMaterial(files,url) {
   return files.find(file=>matches(file.url) || file.sourceUrls?.some(matches) ||
     file.locations?.some(place=>matches(place.url)));
 }
+
+// Build once per course view. A URL fragment locates content within a file.
+export function learningSourceResolver(files=[],markdownPath) {
+  const byId=new Map(), byUrl=new Map(), byName=new Map();
+  const base=url=>String(url||'').split('#',1)[0];
+  for(const file of files){
+    if(file.id)byId.set(file.id,file);
+    if(file.url)byUrl.set(base(file.url),file);
+    if(file.name)byName.set(file.name,byName.has(file.name)?null:file);
+  }
+  return source=>{
+    const ref=typeof source==='string'?{name:source}:source;
+    const id=ref.materialId||ref.fileId||ref.id;
+    const name=ref.name||ref.title||ref.fileName||ref.materialName||ref.path;
+    const url=ref.url||ref.href||ref.sourceUrl;
+    let file=id?byId.get(id):url?byUrl.get(base(url)):byId.get(name)||byName.get(name);
+    if(id && url && base(file?.url)!==base(url))file=undefined;
+    const title=file?.name||name||id||'课程材料';
+    const pages=[ref.page??ref.pageNumber??ref.pages].flat().map(Number)
+      .filter(page=>Number.isSafeInteger(page)&&page>0);
+    const relative=markdownPath && file?.relativePath;
+    const href=relative?markdownPath(relative):file?.url;
+    if(!href || !relative && !/^(?:\/files\/|https?:\/\/)/i.test(href)){
+      return [{label:title+(pages.length?' · 第 '+pages.join('、')+' 页':'')}];
+    }
+    const path=base(href);
+    const fragment=String(url||file.url||'').match(/#.*$/)?.[0]||'';
+    return (pages.length?pages:[null]).map(page=>({
+      label:title+(page?' · 第 '+page+' 页':''),
+      url:path+(page && /\.pdf(?:$|\?)/i.test(path)?'#page='+page:fragment),
+    }));
+  };
+}

@@ -349,7 +349,10 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
       global:store.readAgreementFile?.('global')?.markdown??'',
     };
     const selectedReferences=selectionContext(store,selected);
-    const sharedRecords=selectedLearningRecords(store,store.getTeacher(group.id),selected);
+    const sharedRecords=selectedLearningRecords(store,store.getTeacher(group.id),selected)
+      .map(({recordId,courseId,revision,question,studentAttempt})=>({
+        recordId,courseId,revision,document:JSON.stringify({question,studentAttempt}),
+      }));
     const readContext={
       name:'read_shared_course_context',
       description:'续读本群的共享交接和学习约定，或学生在本轮引用的对象。按返回的 nextOffset 继续。',
@@ -360,7 +363,7 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
         let document;
         if(referenceId!==undefined){
           const record=sharedRecords.find(item=>item.recordId===referenceId);
-          if(record){document=JSON.stringify({question:record.question,studentAttempt:record.studentAttempt});}
+          if(record)document=record.document;
           else{
             const ref=selectedReferences.find(item=>item.id===referenceId);
             if(!ref)throw Error('只能续读学生在这条消息引用的对象。');
@@ -503,10 +506,10 @@ export function courseGroupRuntime({bots,ctx,store,ensureTeacher,relay,roomModel
         remaining-=projection.content.length;
         return {...ref,...projection};
       });
-      const records=sharedRecords.map(({recordId,courseId,revision,question,studentAttempt})=>{
-        const projection=contextPage(JSON.stringify({recordId,question,studentAttempt}),0,remaining);
+      const records=sharedRecords.map(({recordId,courseId,revision,document})=>{
+        const projection=contextPage(document,0,remaining);
         remaining-=projection.content.length;
-        return {recordId,courseId,revision,question,studentAttempt,...projection};
+        return {recordId,courseId,revision,...projection};
       });
       const peerIds=new Set(policy.peers(owner.botId,room,{slots:ids.map(id=>({id,status:'waiting'}))}));
       return '这是学生的课程群《'+group.name+'》。群工具可省略群名，也可用当前群编号 '+group.id+'。你是'+(self?.name||'课程老师')+'。用中文回答。分工：'+(self?.description||'按眼下的学习任务提供帮助')+'。群内称呼与点名方式：'+members.filter(({bot})=>peerIds.has(bot.id)).map(({teacher,bot})=>teacher.name+'（@'+bot.name+'）').join('、')+'。共享课程约定与进度：\n'+JSON.stringify(documents)+'\n本轮学生引用的对象：'+JSON.stringify(references)+'\n本轮学生引用的学习记录：'+JSON.stringify(records)+'\n有 nextOffset 时可用 read_shared_course_context 读取后续内容，选择原 section 或 referenceId。'+'\n需要另一位成员接话时，可用 list_bots 查询本群的公开分工与唯一点名。同名时按分工选择，把返回的 mention 原样写入发言。使用群里和课程共享的信息。历史附图中标为 read by 的段落是当时另一模型的转述，判断视觉细节需要以本次能看到的原图为据。'

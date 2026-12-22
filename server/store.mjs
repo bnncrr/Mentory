@@ -13,7 +13,7 @@ import { agreementContent, agreementMarker, agreementSkeleton, ensureAgreement,
   managedIntroduction, managedRegion, MANAGED_START, MANAGED_END, missingAgreementHeading, readAgreement,
   stageAgreement, validateAgreement } from './agreement-files.mjs';
 import { agreementSections, handoffText, latestLearningReference, syncWelcome } from './agreements.mjs';
-import {learningOrigin, recoverableLesson, courseProgress, courseRecords, learningRevision, learningSourcesMarkdown, positionEntry, recentClassroomExchanges } from './learning.mjs';
+import {learningOrigin, recoverableLesson, courseProgress, courseRecords, learningRevision, renderLearningSources, positionEntry, recentClassroomExchanges } from './learning.mjs';
 import {exerciseSources, publicLearningRecord, freezeExercise, learningRecordsForTeacher, pendingLearningRecord, publishExerciseBoard, linkExerciseReply, publishedLearningRecord} from './learning.mjs';
 import { changeMaterial } from './course-library.mjs';
 import { advisorDirectory, applyDirectoryAction, assertDirectoryPlacement, directoryState } from './library-directory.mjs';
@@ -387,7 +387,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
       return '\n'+source+'[回到原对话](/#chat/'+address+')\n';
     };
     const position = '## 下次从这里继续\n\n' + (progress.markdown || '尚未约定下次从哪里继续。');
-    const learning = `# ${course.name}：学习进度与记录\n\n${position}\n\n## 学习记录\n\n只记录实际尝试与反馈；老师给出解释不代表学生已经掌握。\n\n${records.map(r => `## ${r.createdAt} · ${r.showcase ? '示范课堂 · ' : ''}${r.title || '本次学习'}\n\n${r.summary || r.text || ''}\n${(r.attempt) ? `\n学生原答：${r.attempt}\n` : ''}${r.hints ? `\n已给提示：${typeof r.hints === 'string' ? r.hints : r.hints.join('；')}\n` : ''}${r.unresolved ? `\n未解决：${typeof r.unresolved === 'string' ? r.unresolved : r.unresolved.join('；')}\n` : ''}${r.nextStep ? `\n下次继续：${r.nextStep}\n` : ''}${r.revisit ? `\n回到课程主线时可复习：${r.revisit}\n` : ''}${conversationLink(r)}${r.submissionUrl ? `\n[提交画面](${r.submissionUrl})\n` : ''}${r.sources && (!Array.isArray(r.sources) || r.sources.length) ? `\n材料出处：${learningSourcesMarkdown(r.sources, course.materials, markdownPath)}\n` : ''}`).join('\n') || '尚无学习记录。\n'}`;
+    const sourcesMarkdown = renderLearningSources(course.materials,markdownPath);
+    const learning = `# ${course.name}：学习进度与记录\n\n${position}\n\n## 学习记录\n\n只记录实际尝试与反馈；老师给出解释不代表学生已经掌握。\n\n${records.map(r => `## ${r.createdAt} · ${r.showcase ? '示范课堂 · ' : ''}${r.title || '本次学习'}\n\n${r.summary || r.text || ''}\n${(r.attempt) ? `\n学生原答：${r.attempt}\n` : ''}${r.hints ? `\n已给提示：${typeof r.hints === 'string' ? r.hints : r.hints.join('；')}\n` : ''}${r.unresolved ? `\n未解决：${typeof r.unresolved === 'string' ? r.unresolved : r.unresolved.join('；')}\n` : ''}${r.nextStep ? `\n下次继续：${r.nextStep}\n` : ''}${r.revisit ? `\n回到课程主线时可复习：${r.revisit}\n` : ''}${conversationLink(r)}${r.submissionUrl ? `\n[提交画面](${r.submissionUrl})\n` : ''}${r.sources && (!Array.isArray(r.sources) || r.sources.length) ? `\n材料出处：${sourcesMarkdown(r.sources)}\n` : ''}`).join('\n') || '尚无学习记录。\n'}`;
     const files = ['AGENTS.md', 'INDEX.md', 'LEARNING.md'];
     const changed = await finishWrites([
       pending?.filename === agreementPath(course) ? false : ensureDocs(course),
@@ -885,7 +886,6 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
     teacher.instructionDir = teacherInstructionDir(teacher);
     teacher.docsPending = true;
     if (teachingGuidance) teacher.teachingGuidance = teachingGuidance;
-    if (teachingGuidance) teacher.guidanceAgreementVersion = draft.preferencesVersion;
     draft.teachers.push(teacher);
     const primary = course.teacherId === id;
     const opening = primary ? handoffText(draft, course, {opening:true, agreements:Object.values(agreementsFor(course))}) : [
@@ -962,8 +962,8 @@ export function createStore({ dataDir = path.resolve('runtime-data-video') } = {
     const current = teacher.teachingGuidance || '';
     if (guidance === current) return teacher;
     if (current !== expected) throw Object.assign(new Error('授课指引已有更新，请先重新读取。'), {status:409});
-    if (guidance) { teacher.teachingGuidance = guidance; teacher.guidanceAgreementVersion = draft.preferencesVersion; }
-    else { delete teacher.teachingGuidance; delete teacher.guidanceAgreementVersion; }
+    if (guidance) teacher.teachingGuidance = guidance;
+    else delete teacher.teachingGuidance;
     teacher.updatedAt = now();
     return teacher;
   });
