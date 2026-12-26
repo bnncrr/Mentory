@@ -17,9 +17,9 @@
 </p>
 
 <p>
-  <a href="https://caoro.ng/mentory-showcase/">在线展厅</a> ·
-  <a href="#核心体验">核心体验</a> ·
+  <a href="https://caoro.ng/mentory/">产品官网</a> ·
   <a href="#安装与启动">安装与启动</a> ·
+  <a href="#核心体验">核心体验</a> ·
   <a href="#文档导航">文档导航</a> ·
   <a href="#开源许可">开源许可</a>
 </p>
@@ -86,7 +86,7 @@
 - **模型自由切换**：支持 DeepSeek、OpenAI 兼容接口、Anthropic Messages 与本机 Ollama（使用云端模型时，所选模型服务会处理本轮所需内容）。模型会不断升级，但你的老师、黑板与记忆不需要搬家。
 - **跟着你的真实教材生长**：不预装写死的题库和公共课件。安装后从一位班主任开始，用你手头的教材、作业与计划，长出真正属于你的课堂。
 
-> [在线只读展厅](https://caoro.ng/mentory-showcase/)已上线，可浏览获准公开的对话、黑板、互动教具与视频课堂。也可以访问[个人网站](https://caoro.ng/)了解项目介绍。
+> 想看看课堂实例？可在[只读示例课堂](https://caoro.ng/mentory-showcase/)浏览获准公开的对话、黑板、互动教具与视频课堂。
 
 ---
 
