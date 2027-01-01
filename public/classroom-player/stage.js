@@ -65,6 +65,36 @@
     if(clip?.sceneId===id && clip.clipId===action.id && clip.url===action.audioUrl)return clip;
   }
 
+  function showReturnPoint(scene,clip,audio,signal){
+    const bar=document.querySelector('.mentory-archive-seek');
+    if(!bar || scene?.id!==sceneId || window.mentoryStage.isEditing?.())return;
+    const notice=document.createElement('span');
+    notice.className='mentory-return-point';
+    notice.setAttribute('role','status');
+    notice.textContent=`继续第 ${clip.page+1} 页讲解 · 第 ${clip.turn+1} 段`;
+    bar.append(notice);
+    // Only indicate the cue attached to this sentence. Never replay widget actions.
+    const cue=scene.actions[clip.index-1];
+    const target=scene.type==='slide' && ['spotlight','laser'].includes(cue?.type) && cue.elementId
+      ? document.getElementById('screen-element-'+cue.elementId)?.querySelector('.element-content')
+      : null;
+    target?.setAttribute('data-mentory-return','');
+    const timer=setTimeout(clear,3000);
+    function clear(){
+      clearTimeout(timer);
+      notice.remove();
+      target?.removeAttribute('data-mentory-return');
+      signal.removeEventListener('abort',clear);
+      audio.removeEventListener('pause',clear);
+      audio.removeEventListener('ended',clear);
+      window.removeEventListener('pagehide',clear);
+    }
+    signal.addEventListener('abort',clear);
+    audio.addEventListener('pause',clear);
+    audio.addEventListener('ended',clear);
+    window.addEventListener('pagehide',clear);
+  }
+
   async function probeStartupAudio(){
     const target=startupTarget;
     if(!target || startupAttempt)return;
@@ -135,7 +165,7 @@
   };
 
   const report=(force=false)=>{
-    if(window.mentoryStage?.isEditing?.())return;
+    if(window.mentoryStage?.isEditing?.() || currentAudio?.interrupted)return;
     const clip=clips.get(currentAudio?.id);
     const audio=currentAudio?.audio;
     if(!clip || clip.sceneId!==sceneId || completedPlayback===sceneId || !audio.readyState || audio.seeking || audio.error || !Number.isFinite(audio.currentTime))return;
@@ -213,6 +243,12 @@
       discussionReplacements.delete(init.signal);
       if(replacement && (stageLifetime.signal.aborted || replacement.epoch!==sceneEpoch))
         throw new DOMException('Aborted','AbortError');
+      // Stage pauses on input, then clears the media source on submission.
+      // Keep the last reported pause on this clip through all follow-up turns.
+      const clip=clips.get(currentAudio?.id);
+      if(clip && clip.sceneId===sceneId && currentAudio.audio.paused &&
+        currentAudio.time>0 && currentAudio.time<clip.duration && !init.signal?.aborted)
+        currentAudio.interrupted=true;
       const state=value.directorState;
       const directorState=state && {turnCount:state.turnCount,agentResponses:state.agentResponses?.map(
         ({agentId,contentPreview,actionCount})=>({agentId,contentPreview,actionCount}))};
@@ -546,10 +582,17 @@
         cancelAudioEvents=new AbortController();
         const {signal}=cancelAudioEvents;
         const saved=initialStop?.audioId===id?initialStop:undefined;
-        const time=holding?audio.currentTime:position??saved?.time??0;
+        const resume=currentAudio?.interrupted && currentAudio.id===id ? currentAudio.time : undefined;
+        const time=holding?audio.currentTime:position??saved?.time??resume??0;
         currentAudio={audio,id,time,nextReport:Infinity};
         const clip=clips.get(id);
         if(clip?.sceneId===sceneId)setArchiveCursor(clip);
+        if(resume>0 && !holding && !saved && position==null && !recording && !archivePreview){
+          audio.addEventListener('playing',()=>{
+            if(clip?.sceneId===sceneId && !audio.paused)
+              showReturnPoint(data.scenes[clip.page],clip,audio,signal);
+          },{signal,once:true});
+        }
         audio.addEventListener('playing',()=>{
           if(clip?.sceneId!==sceneId)return;
           finishedAudio=completedPlayback=undefined;
@@ -651,6 +694,7 @@
   addEventListener('visibilitychange',()=>{if(document.hidden)report(true);});
   addEventListener('pagehide',event=>{
     report(true);
+    if(currentAudio)currentAudio.interrupted=false;
     sceneEpoch++;
     lastDiscussionId=undefined;
     if(event.persisted)return;

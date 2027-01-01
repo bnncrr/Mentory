@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {randomUUID} from 'node:crypto';
-import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, realpath, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
 import path from 'node:path';
@@ -16,6 +17,7 @@ const browsers = createRequire(import.meta.url)('../.tools/node_modules/playwrig
 const proof = process.env.MENTORY_TEST_PROOF || path.resolve('test-results');
 const old = 'CONTINUATION_OLD';
 const middle = 'CONTINUATION_MIDDLE';
+const delayed = 'CONTINUATION_DELAYED';
 const last = 'CONTINUATION_LAST';
 const oldText = '请先记录第一次观察的读数。';
 const notice = '老师未能完成回应，请重试。';
@@ -92,12 +94,16 @@ async function run(engine, mode) {
     events.push({event, at:Date.now(), ...data});
     console.log(JSON.stringify({id, ...events.at(-1)}));
   };
-  const root = await mkdtemp('/tmp/mentory-continuation-');
+  const root = await mkdtemp(path.join(await realpath(tmpdir()),'mentory-continuation-'));
   const cancel = Promise.withResolvers();
   const release = Promise.withResolvers();
-  const waiting = Array.from({length:3}, () => Promise.withResolvers());
+  const gaps = mode==='double-gap'?2:mode==='before-admission'?1:0;
+  const burst = gaps>0;
+  const reading = Array.from({length:gaps},()=>Promise.withResolvers());
+  const lastIndex = mode==='after-eof'?1:2+2*gaps;
+  const waiting = Array.from({length:lastIndex+1}, () => Promise.withResolvers());
+  const closed = Array.from({length:lastIndex+1}, () => Promise.withResolvers());
   const middleClosed = Promise.withResolvers();
-  const lastIndex = mode === 'after-eof' ? 1 : 2;
   const modelCalls = [];
   const posts = [];
   const arrivals = [];
@@ -110,8 +116,32 @@ async function run(engine, mode) {
     const index = arrived++;
     arrivals.push({bridge:req.headers['x-mentory-stage-discussion'],replaces:req.headers['x-mentory-stage-replaces']??null});
     note('host-arrival',{index,...arrivals.at(-1),settled});
+    // Record the bytes actually written by the HTTP handler. Chromium's
+    // Playwright Response.finished() can remain pending after the browser has
+    // consumed EOF, especially when several POSTs have the same URL.
+    const written=[];
+    for(const method of ['write','end']){
+      const original=res[method];
+      res[method]=function(...args){
+        const [chunk,encoding]=args;
+        if(typeof chunk==='string')written.push(Buffer.from(chunk,typeof encoding==='string'?encoding:'utf8'));
+        else if(chunk instanceof Uint8Array)written.push(Buffer.from(chunk));
+        return Reflect.apply(original,this,args);
+      };
+    }
+    if(reading[index-2]){
+      // A slow request body: the next Enter cancels this POST before admission.
+      // Keep the real route, disconnect listener and room ownership checks.
+      const read=req[Symbol.asyncIterator].bind(req);
+      req[Symbol.asyncIterator]=async function*(){
+        for await(const chunk of read())yield chunk;
+        reading[index-2].resolve();
+        await Promise.race([new Promise(resolve=>res.once('close',resolve)),release.promise]);
+      };
+    }
     res.once('close', () => {
       note('host-close',{index,status:res.statusCode,finished:res.writableFinished,settled});
+      closed[index]?.resolve({finished:res.writableFinished,status:res.statusCode,wire:Buffer.concat(written).toString('utf8')});
       if(mode === 'while-waiting' && index === 1)middleClosed.resolve(res.writableFinished);
     });
     requestContext.run(index, () => app.handleRequest(req,res));
@@ -142,7 +172,7 @@ async function run(engine, mode) {
         assert.equal(init.headers.get('authorization'),null);
         assert.equal(init.headers.get('x-api-key'),null);
         const body = JSON.parse(init.body);
-        const tag = [last,middle,old].find(value => init.body.includes(value));
+        const tag = [last,delayed,middle,old].find(value => init.body.includes(value));
         const index = requestContext.getStore();
         assert.ok(Number.isInteger(index),'model call belongs to an actual classroom HTTP request');
         const director = body.tools?.some(tool => tool.function?.name === 'call_agent');
@@ -191,10 +221,15 @@ async function run(engine, mode) {
     try { await seedVideo(app.store,course,await prepareClassroomArtifact(fixture.artifactFile,scope),{id:room}); }
     finally { await fixture.cleanup(); }
 
-    browser = await browsers[engine].launch();
+    // A system proxy can keep the origin stream alive after Firefox aborts it.
+    // Observe the actual browser-to-loopback disconnect in this isolated profile.
+    browser = await browsers[engine].launch(engine === 'firefox'
+      ? {firefoxUserPrefs:{'network.proxy.no_proxies_on':host.hostname}} : {});
     note('browser',{version:browser.version()});
     page = await browser.newPage({locale:'zh-CN',viewport:{width:1440,height:900}});
     page.setDefaultTimeout(12000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
     page.on('request', req => {
       if(req.method() === 'POST' && endpoint(req.url())){
         posts.push({tag:prompt(req),bridge:req.headers()['x-mentory-stage-discussion'],
@@ -212,23 +247,33 @@ async function run(engine, mode) {
     const observe = async (fn,arg) => (await frame.waitForFunction(fn,arg,{timeout:12000})).dispose();
 
     const stageRequests = async () => page.evaluate(() => window.__continuationHost);
-    const responseFor = tag => {
+    const responseFor = (tag,accept=()=>true) => {
       const pending = page.waitForResponse(res => endpoint(res.url()) && res.request().method() === 'POST' &&
-        prompt(res.request()) === tag);
+        prompt(res.request()) === tag && accept(res));
       void pending.catch(() => {});
       return pending;
     };
     const send = async tag => {
       await box.click();
       await box.press('ControlOrMeta+a');
-      await box.pressSequentially(tag);
+      if(burst)await box.fill(tag);
+      else await box.pressSequentially(tag);
       assert.equal(await box.inputValue(),tag);
       await box.press('Enter');
     };
     await stage.getByRole('button',{name:'播放',exact:true}).click();
     await stage.locator('[data-recorded-preview=true]').first().waitFor();
     frame = await (await iframe.elementHandle()).contentFrame();
+    if(burst)await observe(()=>document.getElementById('mentory-narration')?.currentTime>.6);
     await stage.getByRole('button',{name:'中途插话',exact:true}).click();
+    const stop=burst && await frame.evaluate(()=>{
+      const audio=document.getElementById('mentory-narration');
+      window.__continuation.plays=[];
+      document.addEventListener('playing',({target})=>{
+        if(target.id==='mentory-narration')window.__continuation.plays.push({src:target.currentSrc,time:target.currentTime});
+      },true);
+      return {src:audio.currentSrc,time:audio.currentTime};
+    });
     const firstResponse = responseFor(old);
     await send(old);
     const first = await firstResponse;
@@ -247,7 +292,9 @@ async function run(engine, mode) {
     note('old-visible',{text:oldText});
     if(mode === 'after-eof'){
       source.enqueue(encoder.encode('data: '+JSON.stringify({error:{message:providerError,type:'invalid_request_error'}})+'\n\n'));
-      assert.equal(await bound(first.finished(),'old HTTP EOF'),null);
+      const oldTransport=await bound(closed[0].promise,'old HTTP EOF');
+      assert.equal(oldTransport.finished,true);
+      assert.equal(oldTransport.status,200);
       await observe(id => window.__continuation.bridge.some(row => row.id===id && row.type==='stage-stream-end' && !row.error),oldId);
       await stage.getByText(notice,{exact:true}).filter({visible:true}).first().waitFor();
       await bound(cancel.promise,'old source cancellation');
@@ -262,12 +309,24 @@ async function run(engine, mode) {
       assert.equal(modelCalls.some(call => call.index !== 0),false);
       // Wait for the old editor to leave before reopening it with T.
       await box.waitFor({state:'detached'});
+      for(const [i,gate] of reading.entries()){
+        await page.keyboard.press('t');
+        await send(delayed+i);
+        await bound(gate.promise,'delayed question reached the host');
+        await box.waitFor({state:'detached'});
+      }
     }
 
     assert.equal(settled,false);
     await page.keyboard.press('t');
-    const finalResponse = responseFor(last);
+    const firstAttempt = burst && responseFor(last);
+    const finalResponse = burst ? responseFor(last,res=>res.status()!==429) : responseFor(last);
     await send(last);
+    if(burst){
+      const rejection=await firstAttempt;
+      assert.equal(rejection.status(),429);
+      assert.equal((await rejection.json()).code,'CLASSROOM_STAGE_MODEL_BUSY');
+    }
     const outcome = await bound(Promise.race([
       waiting[lastIndex].promise.then(() => ({waiting:true})),
       finalResponse.then(response => ({status:response.status(),response})),
@@ -285,8 +344,10 @@ async function run(engine, mode) {
     const status = response.status();
     if(status !== 200)note('last-rejected',{status,payload:await response.json()});
     assert.equal(status,200,'the last genuine submission must receive a reply');
-    assert.equal(await bound(response.finished(),'new HTTP EOF'),null);
-    const expectedPosts = mode === 'after-eof'?[old,last]:[old,middle,last];
+    const finalTransport=await bound(closed[lastIndex].promise,'new HTTP EOF');
+    assert.equal(finalTransport.finished,true);
+    assert.equal(finalTransport.status,200);
+    const expectedPosts = mode === 'after-eof'?[old,last]:[old,middle,...reading.map((_,i)=>delayed+i),last];
     const hostEvents = await stageRequests();
     const requests = hostEvents.filter(row=>row.type==='stage-request');
     assert.equal(requests.length,expectedPosts.length);
@@ -296,6 +357,16 @@ async function run(engine, mode) {
     const expected = requests.map((row,i)=>({tag:expectedPosts[i],bridge:`${instance}.${row.id}`,
       replaces:i ? requests[i-1].id : null}));
     assert.deepEqual(requests.map(row=>row.replaces),expected.map(row=>row.replaces));
+    if(burst){
+      // The rejected POST did not take a turn. Only the same last ID may
+      // reconnect to the last admitted predecessor, without another Enter.
+      for(let i=gaps;i>0;i--)expected.push({...expected.at(-1),replaces:requests[i].id});
+      for(const {id} of requests.slice(1,-1)){
+        assert.ok(hostEvents.some(row=>row.type==='stage-cancel' && row.id===id));
+        assert.equal(await frame.evaluate(id=>window.__continuation.bridge.some(row=>row.id===id),id),false);
+      }
+      assert.ok(modelCalls.every(call=>call.index===0 || call.index===lastIndex));
+    }
     assert.deepEqual(posts,expected);
     assert.deepEqual(arrivals,expected.map(({bridge,replaces})=>({bridge,replaces})));
     assert.equal(response.request().headers()['x-mentory-stage-discussion'],expected[lastIndex].bridge);
@@ -316,7 +387,7 @@ async function run(engine, mode) {
     assert.deepEqual(received.filter(row=>row.type!=='stage-stream-chunk').map(row=>row.type),
       ['stage-stream-start','stage-stream-end']);
     assert.ok(received.some(row=>row.type==='stage-stream-chunk') && received.every(row=>!row.error));
-    const wire = await response.text();
+    const wire = finalTransport.wire;
     assert.equal(evidence.wire[lastRequest.id],wire,'the same final HTTP bytes reached the same Stage request');
     const stageEvents = sseEvents(wire);
     const done = stageEvents.at(-1);
@@ -339,6 +410,29 @@ async function run(engine, mode) {
     await softClose.waitFor({state:'visible'});
     await session.getByText(classroomStreamReply,{exact:true}).waitFor({state:'visible'});
     assert.equal(await session.getByText(interrupted,{exact:true}).count(),0);
+    if(burst){
+      assert.equal(finalCalls.filter(call=>!call.director).length,1);
+      assert.deepEqual(evidence.plays,[]);
+      // A slide may have lost its cue target while the discussion was open.
+      if(mode==='double-gap')await stage.locator('#screen-element-code').evaluate(el=>el.removeAttribute('id'));
+      await stage.getByRole('button',{name:/^结束(问答|讨论)$/}).first().click();
+      await observe(()=>window.__continuation.plays.length || [...document.querySelectorAll('button')]
+        .some(b=>b.getBoundingClientRect().width && (b.getAttribute('aria-label')||b.title||b.innerText)==='播放'));
+      if(!await frame.evaluate(()=>window.__continuation.plays.length))
+        await stage.getByRole('button',{name:'播放',exact:true}).click();
+      await observe(()=>window.__continuation.plays.length);
+      const [resume]=await frame.evaluate(()=>window.__continuation.plays);
+      assert.equal(resume.src,stop.src);
+      assert.ok(stop.time>.6 && Math.abs(resume.time-stop.time)<.25);
+      assert.equal(await stage.locator('.mentory-return-point').count(),1);
+      if(mode==='double-gap'){
+        assert.equal(await stage.locator('#screen-element-code').count(),0);
+        assert.equal(await stage.locator('[data-mentory-return]').count(),0);
+      }
+      await observe(time=>window.mentoryStage.timelineTime()>time+.25,stop.time);
+      note('resumed-after-burst',{paused:stop.time,resumed:resume.time});
+    }
+    assert.deepEqual(errors,[]);
     const discussion = expected[lastIndex].bridge;
     note('native-terminal',{discussion,state:'soft-closing',control:'继续讨论',question:last,answer:classroomStreamReply});
     note('passed',{status,discussion,nativeDone:true});
@@ -363,4 +457,4 @@ async function run(engine, mode) {
 
 await mkdir(proof,{recursive:true,mode:0o700});
 for(const engine of ['chromium','firefox'])
-  for(const mode of ['after-eof','while-waiting'])await run(engine,mode);
+  for(const mode of ['double-gap','before-admission','after-eof','while-waiting'])await run(engine,mode);

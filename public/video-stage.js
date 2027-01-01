@@ -514,6 +514,7 @@ function updateArtifactPlayer(root,video,artifact,visible,{
 function bindStageRequests(player,url,artifact) {
   const active=new Map();
   let retired=false;
+  const recentDiscussions=[];
   const room=url.split('/classroom?')[0];
   player._stageCancel=id=>active.get(id)?.abort();
   player._cancelStageRequests=()=>{
@@ -560,14 +561,37 @@ function bindStageRequests(player,url,artifact) {
     const current=()=>!retired && !controller.signal.aborted && player._isCurrent();
     try{
       const headers={'Content-Type':'application/json'};
+      let discussion,predecessors;
       if(operation==='discussion'){
         headers['X-Mentory-Stage-Discussion']=player._instance+'.'+id;
         if(typeof value?.replaces==='string' && /^[a-f0-9-]{12,64}$/.test(value.replaces))
           headers['X-Mentory-Stage-Replaces']=value.replaces;
+        predecessors=recentDiscussions.slice();
+        discussion={id,sceneId:value?.sceneId,replaces:headers['X-Mentory-Stage-Replaces'],signal:controller.signal};
+        recentDiscussions.push(discussion);
+        if(recentDiscussions.length>4)recentDiscussions.shift();
       }
-      const result=await workspaceFetch(room+(operation==='save'?'/edit':'/stage/'+operation),{
-        method:'POST',headers,body:JSON.stringify(body),signal:controller.signal,
-      });
+      const endpoint=room+(operation==='save'?'/edit':'/stage/'+operation);
+      const init={method:'POST',headers,body:JSON.stringify(body),signal:controller.signal};
+      let result=await workspaceFetch(endpoint,init);
+      let rejection;
+      if(discussion){
+        // A cancelled question can disconnect before admission. Walk the
+        // recent local chain only after a definitive rejection by the room.
+        let index=predecessors.length;
+        while(result.status===429 && discussion.replaces && current()){
+          rejection=await result.json();
+          if(rejection.code!=='CLASSROOM_STAGE_MODEL_BUSY' || !current() || player.hidden ||
+            recentDiscussions.at(-1)!==discussion || player._sceneId!==discussion.sceneId)break;
+          index=predecessors.findLastIndex((question,i)=>i<index && question.id===discussion.replaces);
+          const previous=predecessors[index];
+          if(!previous?.replaces || !previous.signal.aborted || previous.received || previous.sceneId!==discussion.sceneId)break;
+          headers['X-Mentory-Stage-Replaces']=discussion.replaces=previous.replaces;
+          rejection=undefined;
+          result=await workspaceFetch(endpoint,init);
+        }
+        discussion.received=true;
+      }
       if(['discussion','project'].includes(operation) && result.ok && result.headers.get('Content-Type')?.startsWith('text/event-stream')){
         if(!current())return;
         streaming=true;
@@ -585,7 +609,7 @@ function bindStageRequests(player,url,artifact) {
         }
         return;
       }
-      const payload=await result.json();
+      const payload=rejection ?? await result.json();
       response={...payload,ok:result.ok,status:result.status};
       if(operation==='save' && result.ok && current()){
         const saved=payload.classroom;
